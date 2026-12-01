@@ -38,13 +38,15 @@ func TestGetAuthTeamsList_UsesBotToken(t *testing.T) {
 	require.Equal(t, "cursor-2", nextCursor)
 }
 
-func newUsersListServer(t *testing.T, pages map[string]string) *httptest.Server {
+func newAdminUsersListServer(t *testing.T, wantFilter string, pages map[string]string) *httptest.Server {
 	t.Helper()
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		assert.Equal(t, UrlPathGetUsers, r.URL.Path)
+		assert.Equal(t, UrlPathGetUsersAdmin, r.URL.Path)
 		assert.NoError(t, r.ParseForm())
 		assert.Equal(t, "T1", r.PostForm.Get(teamIDKey))
-		assert.Equal(t, "Bearer "+fakeBot, r.Header.Get("Authorization"))
+		assert.Equal(t, wantFilter, r.PostForm.Get("include_admins"))
+		assert.Equal(t, wantFilter, r.PostForm.Get("include_owners"))
+		assert.Equal(t, "Bearer "+fakeUser, r.Header.Get("Authorization"))
 
 		body, ok := pages[r.PostForm.Get("cursor")]
 		assert.True(t, ok, "unexpected cursor %q", r.PostForm.Get("cursor"))
@@ -54,31 +56,49 @@ func newUsersListServer(t *testing.T, pages map[string]string) *httptest.Server 
 }
 
 func TestGetWorkspaceUserRole(t *testing.T) {
+	adminsAndOwners := &WorkspaceUserFilter{AdminsOnly: true, OwnersOnly: true}
 	pages := map[string]string{
-		"":       `{"ok":true,"members":[{"id":"U0"},{"id":"U9","is_stranger":true,"is_owner":true}],"response_metadata":{"next_cursor":"page-2"}}`,
-		"page-2": `{"ok":true,"members":[{"id":"U1","is_owner":true,"is_admin":true}],"response_metadata":{"next_cursor":""}}`,
+		"":       `{"ok":true,"users":[{"id":"U0","is_admin":true}],"response_metadata":{"next_cursor":"page-2"}}`,
+		"page-2": `{"ok":true,"users":[{"id":"U1","is_owner":true,"is_admin":true}],"response_metadata":{"next_cursor":""}}`,
 	}
-	server := newUsersListServer(t, pages)
-	defer server.Close()
 
-	c, err := NewClient(server.Client(), fakeUser, fakeBot, "E1", false, server.URL)
-	require.NoError(t, err)
+	newClient := func(t *testing.T, wantFilter string, pages map[string]string) *Client {
+		server := newAdminUsersListServer(t, wantFilter, pages)
+		t.Cleanup(server.Close)
+		c, err := NewClient(server.Client(), fakeUser, fakeBot, "E1", false, server.URL)
+		require.NoError(t, err)
+		return c
+	}
 
-	t.Run("found on a later page", func(t *testing.T) {
-		role, _, err := c.GetWorkspaceUserRole(context.Background(), "T1", "U1")
+	t.Run("found on a later page with filter", func(t *testing.T) {
+		c := newClient(t, "true", pages)
+		role, _, err := c.GetWorkspaceUserRole(context.Background(), "T1", "U1", adminsAndOwners)
 		require.NoError(t, err)
 		require.Equal(t, &WorkspaceUserRole{Found: true, IsOwner: true, IsAdmin: true}, role)
 	})
 
-	t.Run("not in workspace", func(t *testing.T) {
-		role, _, err := c.GetWorkspaceUserRole(context.Background(), "T1", "U404")
+	t.Run("excluded by filter", func(t *testing.T) {
+		c := newClient(t, "true", pages)
+		role, _, err := c.GetWorkspaceUserRole(context.Background(), "T1", "U404", adminsAndOwners)
 		require.NoError(t, err)
 		require.False(t, role.Found)
 	})
 
-	t.Run("stranger is treated as absent", func(t *testing.T) {
-		role, _, err := c.GetWorkspaceUserRole(context.Background(), "T1", "U9")
+	t.Run("no filter sends no include params", func(t *testing.T) {
+		c := newClient(t, "", map[string]string{
+			"": `{"ok":true,"users":[{"id":"U2"}],"response_metadata":{"next_cursor":""}}`,
+		})
+		role, _, err := c.GetWorkspaceUserRole(context.Background(), "T1", "U2", nil)
 		require.NoError(t, err)
-		require.False(t, role.Found)
+		require.Equal(t, &WorkspaceUserRole{Found: true}, role)
+	})
+
+	t.Run("repeated cursor is an error", func(t *testing.T) {
+		c := newClient(t, "true", map[string]string{
+			"":     `{"ok":true,"users":[],"response_metadata":{"next_cursor":"same"}}`,
+			"same": `{"ok":true,"users":[],"response_metadata":{"next_cursor":"same"}}`,
+		})
+		_, _, err := c.GetWorkspaceUserRole(context.Background(), "T1", "U1", adminsAndOwners)
+		require.Error(t, err)
 	})
 }

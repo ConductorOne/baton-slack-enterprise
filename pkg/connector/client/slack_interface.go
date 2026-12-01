@@ -10,7 +10,7 @@ import (
 type SlackEnterpriseService interface {
 	AddUser(ctx context.Context, teamID, userID string) (*v2.RateLimitDescription, error)
 	RemoveUser(ctx context.Context, teamID, userID string) (*v2.RateLimitDescription, error)
-	GetWorkspaceUserRole(ctx context.Context, teamID, userID string) (*WorkspaceUserRole, *v2.RateLimitDescription, error)
+	GetWorkspaceUserRole(ctx context.Context, teamID, userID string, filter *WorkspaceUserFilter) (*WorkspaceUserRole, *v2.RateLimitDescription, error)
 	SetWorkspaceRole(ctx context.Context, teamID, userID, roleID string) (*v2.RateLimitDescription, error)
 }
 
@@ -31,8 +31,12 @@ func (s *SlackEnterpriseServiceImpl) RemoveUser(ctx context.Context, teamID, use
 	return s.client.RemoveUser(ctx, teamID, userID)
 }
 
-func (s *SlackEnterpriseServiceImpl) GetWorkspaceUserRole(ctx context.Context, teamID, userID string) (*WorkspaceUserRole, *v2.RateLimitDescription, error) {
-	return s.client.GetWorkspaceUserRole(ctx, teamID, userID)
+func (s *SlackEnterpriseServiceImpl) GetWorkspaceUserRole(
+	ctx context.Context,
+	teamID, userID string,
+	filter *WorkspaceUserFilter,
+) (*WorkspaceUserRole, *v2.RateLimitDescription, error) {
+	return s.client.GetWorkspaceUserRole(ctx, teamID, userID, filter)
 }
 
 func (s *SlackEnterpriseServiceImpl) SetWorkspaceRole(ctx context.Context, teamID, userID, roleID string) (*v2.RateLimitDescription, error) {

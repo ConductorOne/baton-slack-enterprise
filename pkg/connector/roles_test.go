@@ -31,9 +31,14 @@ func newTestWorkspaceRoleBuilder(
 	calls := &roleServiceCalls{}
 	builder := workspaceRoleBuilder(&slack.Client{}, "test-enterprise", &enterprise.Client{})
 	builder.enterpriseService = &enterprise.MockSlackEnterpriseService{
-		GetWorkspaceUserRoleFunc: func(_ context.Context, teamID, userID string) (*enterprise.WorkspaceUserRole, *v2.RateLimitDescription, error) {
+		GetWorkspaceUserRoleFunc: func(
+			_ context.Context,
+			teamID, userID string,
+			filter *enterprise.WorkspaceUserFilter,
+		) (*enterprise.WorkspaceUserRole, *v2.RateLimitDescription, error) {
 			assert.Equal(t, testTeamResID, teamID)
 			assert.Equal(t, testUserResID, userID)
+			assert.Equal(t, &enterprise.WorkspaceUserFilter{AdminsOnly: true, OwnersOnly: true}, filter)
 			calls.lookups++
 			return current, nil, lookupErr
 		},
@@ -69,11 +74,10 @@ func workspaceRoleGrant(role string) *v2.Grant {
 }
 
 var (
-	roleNotInWorkspace = &enterprise.WorkspaceUserRole{}
-	roleRegular        = &enterprise.WorkspaceUserRole{Found: true}
-	roleAdmin          = &enterprise.WorkspaceUserRole{Found: true, IsAdmin: true}
-	roleOwner          = &enterprise.WorkspaceUserRole{Found: true, IsOwner: true, IsAdmin: true}
-	rolePrimaryOwner   = &enterprise.WorkspaceUserRole{Found: true, IsPrimaryOwner: true, IsOwner: true, IsAdmin: true}
+	roleNotAdminOrOwner = &enterprise.WorkspaceUserRole{}
+	roleAdmin           = &enterprise.WorkspaceUserRole{Found: true, IsAdmin: true}
+	roleOwner           = &enterprise.WorkspaceUserRole{Found: true, IsOwner: true, IsAdmin: true}
+	rolePrimaryOwner    = &enterprise.WorkspaceUserRole{Found: true, IsPrimaryOwner: true, IsOwner: true, IsAdmin: true}
 )
 
 func TestWorkspaceRoleRevokeAdminOrOwner(t *testing.T) {
@@ -88,7 +92,6 @@ func TestWorkspaceRoleRevokeAdminOrOwner(t *testing.T) {
 		wantSetRoles   []string
 		wantRevoked    bool
 	}{
-		{name: "admin: user not in workspace", role: AdminRoleID, current: roleNotInWorkspace, wantRevoked: true},
 		{
 			name: "admin: owner is refused", role: AdminRoleID, current: roleOwner,
 			wantCode: codes.FailedPrecondition, wantErrContain: "Admin role is part of Owner",
@@ -98,15 +101,14 @@ func TestWorkspaceRoleRevokeAdminOrOwner(t *testing.T) {
 			wantCode: codes.FailedPrecondition, wantErrContain: "Primary Owner",
 		},
 		{name: "admin: admin is set to regular", role: AdminRoleID, current: roleAdmin, wantSetRoles: []string{RegularRoleID}},
-		{name: "admin: regular user is already revoked", role: AdminRoleID, current: roleRegular, wantRevoked: true},
-		{name: "owner: user not in workspace", role: OwnerRoleID, current: roleNotInWorkspace, wantRevoked: true},
+		{name: "admin: regular user or non-member is already revoked", role: AdminRoleID, current: roleNotAdminOrOwner, wantRevoked: true},
 		{
 			name: "owner: primary owner is refused", role: OwnerRoleID, current: rolePrimaryOwner,
 			wantCode: codes.FailedPrecondition, wantErrContain: "Primary Owner",
 		},
 		{name: "owner: owner is moved to admin", role: OwnerRoleID, current: roleOwner, wantSetRoles: []string{AdminRoleID}},
 		{name: "owner: admin is already revoked", role: OwnerRoleID, current: roleAdmin, wantRevoked: true},
-		{name: "owner: regular user is never promoted", role: OwnerRoleID, current: roleRegular, wantRevoked: true},
+		{name: "owner: regular user or non-member is never promoted", role: OwnerRoleID, current: roleNotAdminOrOwner, wantRevoked: true},
 	}
 
 	for _, tt := range tests {

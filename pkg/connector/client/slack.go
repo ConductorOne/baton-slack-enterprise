@@ -289,13 +289,13 @@ func (c *Client) GetUsers(
 		nil
 }
 
-// GetWorkspaceUserRole returns the role flags of userID in teamID, paging users.list
-// scoped to the workspace like sync does. users.info takes no team_id, so on Enterprise
-// Grid its flags cannot be pinned to a workspace, and admin.users.list has no user filter.
+// GetWorkspaceUserRole returns the role flags of userID in teamID, optionally narrowed by filter.
+// Slack has no workspace-scoped single-user lookup: users.info takes no team_id.
 func (c *Client) GetWorkspaceUserRole(
 	ctx context.Context,
 	teamID string,
 	userID string,
+	filter *WorkspaceUserFilter,
 ) (
 	*WorkspaceUserRole,
 	*v2.RateLimitDescription,
@@ -307,32 +307,47 @@ func (c *Client) GetWorkspaceUserRole(
 			return nil, nil, err
 		}
 
-		users, nextCursor, ratelimitData, err := c.GetUsers(ctx, teamID, cursor)
+		values := map[string]interface{}{teamIDKey: teamID}
+		if filter != nil {
+			if filter.AdminsOnly {
+				values["include_admins"] = true
+			}
+			if filter.OwnersOnly {
+				values["include_owners"] = true
+			}
+		}
+		if cursor != "" {
+			values["cursor"] = cursor
+		}
+
+		var response struct {
+			BaseResponse
+			Users []UserAdmin `json:"users"`
+			Pagination
+		}
+
+		ratelimitData, err := c.post(ctx, UrlPathGetUsersAdmin, &response, values, false)
 		if err != nil {
 			return nil, ratelimitData, err
 		}
 
-		for _, user := range users {
-			if user.ID != userID {
-				continue
+		for _, user := range response.Users {
+			if user.ID == userID {
+				return &WorkspaceUserRole{
+					Found:          true,
+					IsPrimaryOwner: user.IsPrimaryOwner,
+					IsOwner:        user.IsOwner,
+					IsAdmin:        user.IsAdmin,
+				}, ratelimitData, nil
 			}
-			// Sync emits no grants for strangers, so they are treated as absent.
-			if user.IsStranger {
-				return &WorkspaceUserRole{}, ratelimitData, nil
-			}
-			return &WorkspaceUserRole{
-				Found:          true,
-				IsPrimaryOwner: user.IsPrimaryOwner,
-				IsOwner:        user.IsOwner,
-				IsAdmin:        user.IsAdmin,
-			}, ratelimitData, nil
 		}
 
+		nextCursor := response.ResponseMetadata.NextCursor
 		if nextCursor == "" {
 			return &WorkspaceUserRole{}, ratelimitData, nil
 		}
 		if nextCursor == cursor {
-			return nil, ratelimitData, fmt.Errorf("users.list returned the same cursor twice for team %s", teamID)
+			return nil, ratelimitData, fmt.Errorf("admin.users.list returned the same cursor twice for team %s", teamID)
 		}
 		cursor = nextCursor
 	}

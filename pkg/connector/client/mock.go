@@ -10,7 +10,7 @@ import (
 type MockSlackEnterpriseService struct {
 	AddUserFunc              func(ctx context.Context, teamID, userID string) (*v2.RateLimitDescription, error)
 	RemoveUserFunc           func(ctx context.Context, teamID, userID string) (*v2.RateLimitDescription, error)
-	GetWorkspaceUserRoleFunc func(ctx context.Context, teamID, userID string) (*WorkspaceUserRole, *v2.RateLimitDescription, error)
+	GetWorkspaceUserRoleFunc func(ctx context.Context, teamID, userID string, filter *WorkspaceUserFilter) (*WorkspaceUserRole, *v2.RateLimitDescription, error)
 	SetWorkspaceRoleFunc     func(ctx context.Context, teamID, userID, roleID string) (*v2.RateLimitDescription, error)
 }
 
@@ -22,8 +22,12 @@ func (m *MockSlackEnterpriseService) RemoveUser(ctx context.Context, teamID, use
 	return m.RemoveUserFunc(ctx, teamID, userID)
 }
 
-func (m *MockSlackEnterpriseService) GetWorkspaceUserRole(ctx context.Context, teamID, userID string) (*WorkspaceUserRole, *v2.RateLimitDescription, error) {
-	return m.GetWorkspaceUserRoleFunc(ctx, teamID, userID)
+func (m *MockSlackEnterpriseService) GetWorkspaceUserRole(
+	ctx context.Context,
+	teamID, userID string,
+	filter *WorkspaceUserFilter,
+) (*WorkspaceUserRole, *v2.RateLimitDescription, error) {
+	return m.GetWorkspaceUserRoleFunc(ctx, teamID, userID, filter)
 }
 
 func (m *MockSlackEnterpriseService) SetWorkspaceRole(ctx context.Context, teamID, userID, roleID string) (*v2.RateLimitDescription, error) {

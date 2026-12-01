@@ -304,7 +304,14 @@ func (o *workspaceRoleType) revokeAdminOrOwner(
 ) {
 	outputAnnotations := annotations.New()
 
-	current, rateLimitData, err := o.enterpriseService.GetWorkspaceUserRole(ctx, teamID, userID)
+	// Filtering by admins and owners should return a small batch, likely one page.
+	// A user missing from it is neither Admin nor Owner in the workspace.
+	current, rateLimitData, err := o.enterpriseService.GetWorkspaceUserRole(
+		ctx,
+		teamID,
+		userID,
+		&enterprise.WorkspaceUserFilter{AdminsOnly: true, OwnersOnly: true},
+	)
 	outputAnnotations.WithRateLimiting(rateLimitData)
 	if err != nil {
 		return outputAnnotations, fmt.Errorf("baton-slack-enterprise: failed to get workspace role of user %s in %s: %w", userID, teamID, err)
