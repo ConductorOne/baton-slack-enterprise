@@ -48,10 +48,11 @@ var roles = map[string]string{
 }
 
 type workspaceRoleType struct {
-	resourceType     *v2.ResourceType
-	client           *slack.Client
-	enterpriseClient *enterprise.Client
-	enterpriseID     string
+	resourceType      *v2.ResourceType
+	client            *slack.Client
+	enterpriseClient  *enterprise.Client
+	enterpriseService enterprise.SlackEnterpriseService
+	enterpriseID      string
 }
 
 func (o *workspaceRoleType) ResourceType(_ context.Context) *v2.ResourceType {
@@ -60,10 +61,11 @@ func (o *workspaceRoleType) ResourceType(_ context.Context) *v2.ResourceType {
 
 func workspaceRoleBuilder(client *slack.Client, enterpriseID string, enterpriseClient *enterprise.Client) *workspaceRoleType {
 	return &workspaceRoleType{
-		resourceType:     resourceTypeWorkspaceRole,
-		client:           client,
-		enterpriseClient: enterpriseClient,
-		enterpriseID:     enterpriseID,
+		resourceType:      resourceTypeWorkspaceRole,
+		client:            client,
+		enterpriseClient:  enterpriseClient,
+		enterpriseService: enterprise.NewSlackEnterpriseService(enterpriseClient),
+		enterpriseID:      enterpriseID,
 	}
 }
 
@@ -254,34 +256,118 @@ func (o *workspaceRoleType) Revoke(
 		return nil, err
 	}
 
-	outputAnnotations := annotations.New()
+	userID := principal.Id.Resource
 
-	var rateLimitData *v2.RateLimitDescription
 	switch role {
 	case AdminRoleID, OwnerRoleID:
-		rateLimitData, err = o.enterpriseClient.SetWorkspaceRole(
-			ctx,
-			teamID,
-			principal.Id.Resource,
-			RegularRoleID,
-		)
+		return o.revokeAdminOrOwner(ctx, teamID, userID, role)
 
 	case MemberRoleID:
-		rateLimitData, err = o.enterpriseClient.RemoveUser(
-			ctx,
-			teamID,
-			principal.Id.Resource,
+		outputAnnotations := annotations.New()
+		rateLimitData, err := o.enterpriseService.RemoveUser(ctx, teamID, userID)
+		outputAnnotations.WithRateLimiting(rateLimitData)
+		if err != nil {
+			if strings.Contains(err.Error(), codes.NotFound.String()) {
+				outputAnnotations.Append(&v2.GrantAlreadyRevoked{})
+				return outputAnnotations, nil
+			}
+			return outputAnnotations, fmt.Errorf("failed to revoke workspace role during revoke operation: %w", err)
+		}
+		return outputAnnotations, nil
+
+	case PrimaryOwnerRoleID:
+		return nil, uhttp.WrapErrors(
+			codes.Unimplemented,
+			"baton-slack-enterprise: revoking the primary_owner workspace role is not supported",
+			errors.New("slack does not allow changing the workspace Primary Owner through the API"),
+		)
+
+	default:
+		return nil, uhttp.WrapErrors(
+			codes.Unimplemented,
+			fmt.Sprintf("baton-slack-enterprise: revoking the %s workspace role is not supported", role),
+			fmt.Errorf("no revoke operation for workspace role %s", role),
 		)
 	}
-	outputAnnotations.WithRateLimiting(rateLimitData)
+}
 
+// revokeAdminOrOwner removes only the requested tier. Slack sets is_admin on Owners too,
+// so Owner is lowered to Admin and Admin cannot be removed from an Owner.
+func (o *workspaceRoleType) revokeAdminOrOwner(
+	ctx context.Context,
+	teamID string,
+	userID string,
+	role string,
+) (
+	annotations.Annotations,
+	error,
+) {
+	outputAnnotations := annotations.New()
+
+	current, rateLimitData, err := o.enterpriseService.GetWorkspaceUserRole(ctx, teamID, userID)
+	outputAnnotations.WithRateLimiting(rateLimitData)
 	if err != nil {
-		// Check if the error indicates the user is already deleted/removed.
+		return outputAnnotations, fmt.Errorf("baton-slack-enterprise: failed to get workspace role of user %s in %s: %w", userID, teamID, err)
+	}
+
+	if !current.Found {
+		outputAnnotations.Append(&v2.GrantAlreadyRevoked{})
+		return outputAnnotations, nil
+	}
+
+	if current.IsPrimaryOwner {
+		return outputAnnotations, uhttp.WrapErrors(
+			codes.FailedPrecondition,
+			fmt.Sprintf(
+				"baton-slack-enterprise: user %s is the workspace Primary Owner in %s; Slack does not allow changing the Primary Owner's role through the API",
+				userID,
+				teamID,
+			),
+			errors.New("cannot modify primary owner"),
+		)
+	}
+
+	var targetRole string
+	switch role {
+	case AdminRoleID:
+		if current.IsOwner {
+			return outputAnnotations, uhttp.WrapErrors(
+				codes.FailedPrecondition,
+				fmt.Sprintf(
+					"baton-slack-enterprise: user %s is a workspace Owner in %s; Slack's Admin role is part of Owner and cannot be removed separately. "+
+						"Revoke the Owner role (which moves the user to Admin) and then Admin.",
+					userID,
+					teamID,
+				),
+				errors.New("admin role is part of owner"),
+			)
+		}
+		if !current.IsAdmin {
+			outputAnnotations.Append(&v2.GrantAlreadyRevoked{})
+			return outputAnnotations, nil
+		}
+		targetRole = RegularRoleID
+
+	case OwnerRoleID:
+		// Never call setAdmin unless the user is an Owner: it would promote a regular user.
+		if !current.IsOwner {
+			outputAnnotations.Append(&v2.GrantAlreadyRevoked{})
+			return outputAnnotations, nil
+		}
+		targetRole = AdminRoleID
+
+	default:
+		return outputAnnotations, fmt.Errorf("baton-slack-enterprise: unexpected workspace role %s", role)
+	}
+
+	rateLimitData, err = o.enterpriseService.SetWorkspaceRole(ctx, teamID, userID, targetRole)
+	outputAnnotations.WithRateLimiting(rateLimitData)
+	if err != nil {
 		if strings.Contains(err.Error(), codes.NotFound.String()) {
 			outputAnnotations.Append(&v2.GrantAlreadyRevoked{})
 			return outputAnnotations, nil
 		}
-		return outputAnnotations, fmt.Errorf("failed to revoke workspace role during revoke operation: %w", err)
+		return outputAnnotations, fmt.Errorf("baton-slack-enterprise: failed to revoke workspace role %s from user %s: %w", role, userID, err)
 	}
 
 	return outputAnnotations, nil

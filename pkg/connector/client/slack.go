@@ -289,6 +289,55 @@ func (c *Client) GetUsers(
 		nil
 }
 
+// GetWorkspaceUserRole returns the role flags of userID in teamID, paging users.list
+// scoped to the workspace like sync does. users.info takes no team_id, so on Enterprise
+// Grid its flags cannot be pinned to a workspace, and admin.users.list has no user filter.
+func (c *Client) GetWorkspaceUserRole(
+	ctx context.Context,
+	teamID string,
+	userID string,
+) (
+	*WorkspaceUserRole,
+	*v2.RateLimitDescription,
+	error,
+) {
+	cursor := ""
+	for {
+		if err := ctx.Err(); err != nil {
+			return nil, nil, err
+		}
+
+		users, nextCursor, ratelimitData, err := c.GetUsers(ctx, teamID, cursor)
+		if err != nil {
+			return nil, ratelimitData, err
+		}
+
+		for _, user := range users {
+			if user.ID != userID {
+				continue
+			}
+			// Sync emits no grants for strangers, so they are treated as absent.
+			if user.IsStranger {
+				return &WorkspaceUserRole{}, ratelimitData, nil
+			}
+			return &WorkspaceUserRole{
+				Found:          true,
+				IsPrimaryOwner: user.IsPrimaryOwner,
+				IsOwner:        user.IsOwner,
+				IsAdmin:        user.IsAdmin,
+			}, ratelimitData, nil
+		}
+
+		if nextCursor == "" {
+			return &WorkspaceUserRole{}, ratelimitData, nil
+		}
+		if nextCursor == cursor {
+			return nil, ratelimitData, fmt.Errorf("users.list returned the same cursor twice for team %s", teamID)
+		}
+		cursor = nextCursor
+	}
+}
+
 // GetTeams returns the teams of the given enterprise.
 func (c *Client) GetTeams(
 	ctx context.Context,
