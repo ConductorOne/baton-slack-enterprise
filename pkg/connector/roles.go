@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"strings"
 
 	v2 "github.com/conductorone/baton-sdk/pb/c1/connector/v2"
 	"github.com/conductorone/baton-sdk/pkg/annotations"
@@ -20,6 +19,7 @@ import (
 	"github.com/slack-go/slack"
 	"go.uber.org/zap"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 const (
@@ -267,7 +267,7 @@ func (o *workspaceRoleType) Revoke(
 		rateLimitData, err := o.enterpriseService.RemoveUser(ctx, teamID, userID)
 		outputAnnotations.WithRateLimiting(rateLimitData)
 		if err != nil {
-			if strings.Contains(err.Error(), codes.NotFound.String()) {
+			if status.Code(err) == codes.NotFound {
 				outputAnnotations.Append(&v2.GrantAlreadyRevoked{})
 				return outputAnnotations, nil
 			}
@@ -370,7 +370,7 @@ func (o *workspaceRoleType) revokeAdminOrOwner(
 	rateLimitData, err = o.enterpriseService.SetWorkspaceRole(ctx, teamID, userID, targetRole)
 	outputAnnotations.WithRateLimiting(rateLimitData)
 	if err != nil {
-		if strings.Contains(err.Error(), codes.NotFound.String()) {
+		if status.Code(err) == codes.NotFound {
 			outputAnnotations.Append(&v2.GrantAlreadyRevoked{})
 			return outputAnnotations, nil
 		}

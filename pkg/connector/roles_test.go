@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	v2 "github.com/conductorone/baton-sdk/pb/c1/connector/v2"
+	"github.com/conductorone/baton-sdk/pkg/uhttp"
 	enterprise "github.com/conductorone/baton-slack-enterprise/pkg/connector/client"
 	"github.com/slack-go/slack"
 	"github.com/stretchr/testify/assert"
@@ -146,7 +147,7 @@ func TestWorkspaceRoleRevokeErrors(t *testing.T) {
 	})
 
 	t.Run("not found on set is already revoked", func(t *testing.T) {
-		builder, calls := newTestWorkspaceRoleBuilder(t, roleOwner, nil, errors.New(codes.NotFound.String()))
+		builder, calls := newTestWorkspaceRoleBuilder(t, roleOwner, nil, status.Error(codes.NotFound, "user_not_found"))
 
 		annos, err := builder.Revoke(ctx, workspaceRoleGrant(OwnerRoleID))
 
@@ -174,6 +175,20 @@ func TestWorkspaceRoleRevokeMember(t *testing.T) {
 	assert.Equal(t, 1, calls.removes)
 	assert.Zero(t, calls.lookups)
 	assert.Empty(t, calls.setRoles)
+}
+
+func TestWorkspaceRoleRevokeMemberNotFound(t *testing.T) {
+	builder, _ := newTestWorkspaceRoleBuilder(t, nil, nil, nil)
+	builder.enterpriseService.(*enterprise.MockSlackEnterpriseService).RemoveUserFunc = func(
+		_ context.Context, _, _ string,
+	) (*v2.RateLimitDescription, error) {
+		return nil, fmt.Errorf("wrapped: %w", uhttp.WrapErrors(codes.NotFound, "not found", errors.New("user_not_found")))
+	}
+
+	annos, err := builder.Revoke(context.Background(), workspaceRoleGrant(MemberRoleID))
+
+	require.NoError(t, err)
+	assert.True(t, annos.Contains(&v2.GrantAlreadyRevoked{}))
 }
 
 func TestWorkspaceRoleRevokeUnsupported(t *testing.T) {
