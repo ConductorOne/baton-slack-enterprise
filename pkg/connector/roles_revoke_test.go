@@ -118,10 +118,38 @@ func TestRevoke_NotFoundInRoleTextStillFails(t *testing.T) {
 	builder, requests := newRevokeTestContext(t, false)
 
 	role := BotRoleID + "NotFound"
-	_, err := builder.Revoke(ctx, revokeGrant(role))
+	annotations, err := builder.Revoke(ctx, revokeGrant(role))
 
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "invalid role type: "+role)
 	require.Equal(t, codes.InvalidArgument, status.Code(err))
 	require.Zero(t, atomic.LoadInt32(requests))
+	require.False(t, annotations.Contains(&v2.GrantAlreadyRevoked{}))
+}
+
+// TestRevoke_UserNotFoundBodyStillAnnotates pins that the HTTP-200
+// ok:false "user_not_found" shape (the other already-revoked production
+// shape, mapped to codes.NotFound by the client) still yields the
+// GrantAlreadyRevoked annotation and a nil error under the code-based
+// classifier.
+func TestRevoke_UserNotFoundBodyStillAnnotates(t *testing.T) {
+	ctx := context.Background()
+
+	var requests int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		atomic.AddInt32(&requests, 1)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"ok":false,"error":"user_not_found"}`))
+	}))
+	t.Cleanup(srv.Close)
+
+	c, err := enterprise.NewClient(srv.Client(), "token", "bot-token", "test-enterprise", false, srv.URL)
+	require.NoError(t, err)
+	builder := workspaceRoleBuilder(&slack.Client{}, "test-enterprise", c)
+
+	annotations, err := builder.Revoke(ctx, revokeGrant(AdminRoleID))
+
+	require.NoError(t, err)
+	require.Equal(t, int32(1), atomic.LoadInt32(&requests))
+	require.True(t, annotations.Contains(&v2.GrantAlreadyRevoked{}))
 }
