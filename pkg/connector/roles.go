@@ -272,6 +272,10 @@ func (o *workspaceRoleType) Revoke(
 			teamID,
 			principal.Id.Resource,
 		)
+
+	default:
+		err = uhttp.WrapErrors(codes.InvalidArgument,
+			fmt.Sprintf("invalid role type: %s", role))
 	}
 	outputAnnotations.WithRateLimiting(rateLimitData)
 
