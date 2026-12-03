@@ -29,6 +29,15 @@ The Slack Enterprise Grid connector supports [automatic account provisioning](/p
 
 *The connector can sync and provision IdP groups only if SSO is configured for your Slack Enterprise Grid instance. IDP group provisioning is not supported for GovSlack instances. 
 
+### Workspace role provisioning
+
+In Slack, every workspace Owner is also an Admin, so C1 shows Owners with both the **Owner** and **Admin** roles. Keep this in mind when you revoke workspace roles:
+
+- **Revoking Owner** changes the user to an Admin of that workspace. To make them a regular member, also revoke Admin.
+- **Revoking Admin from an Owner** isn't allowed and the task fails with an explanation. Revoke Owner first, then Admin.
+- **Revoking Admin** from a user who is an Admin but not an Owner makes them a regular member of the workspace.
+- The **Primary Owner**, **Multi Channel Guest**, **Single Channel Guest**, **Invited member**, and **Bot** roles can't be revoked through C1. Slack doesn't allow the Primary Owner to be changed through its API.
+
 ### Connector actions
 
 Connector actions are custom capabilities that extend C1 automations with app-specific operations. You can use connector actions in the [Perform connector action](/product/admin/automations-steps-reference#perform-connector-action) automation step.

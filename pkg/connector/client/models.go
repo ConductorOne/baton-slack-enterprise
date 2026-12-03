@@ -196,3 +196,19 @@ type ScimOperate struct {
 type UserID struct {
 	Value string `json:"value"`
 }
+
+// WorkspaceUserFilter narrows the users returned by admin.users.list.
+// Setting both returns admins and owners.
+type WorkspaceUserFilter struct {
+	AdminsOnly bool // Admins that aren't Owners.
+	OwnersOnly bool
+}
+
+// WorkspaceUserRole holds a user's role flags in a single workspace.
+// Found is false when the user is not in the workspace or is excluded by the filter.
+type WorkspaceUserRole struct {
+	Found          bool
+	IsPrimaryOwner bool
+	IsOwner        bool
+	IsAdmin        bool
+}
