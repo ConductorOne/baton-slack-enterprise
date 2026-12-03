@@ -79,6 +79,7 @@ func TestRevoke_EmptyRoleFailsClosed(t *testing.T) {
 
 	require.Error(t, revErr)
 	require.Contains(t, revErr.Error(), "invalid role type: ")
+	require.Equal(t, codes.InvalidArgument, status.Code(revErr))
 	require.Zero(t, atomic.LoadInt32(requests))
 }
 
@@ -106,4 +107,21 @@ func TestRevoke_NotFoundStillAnnotates(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, int32(1), atomic.LoadInt32(requests))
 	require.True(t, annotations.Contains(&v2.GrantAlreadyRevoked{}))
+}
+
+// TestRevoke_NotFoundInRoleTextStillFails pins that an unsupported role whose
+// name merely contains the text "NotFound" is NOT misclassified as an
+// already-revoked grant (fake success); it must still fail closed with
+// InvalidArgument and make no Slack API call.
+func TestRevoke_NotFoundInRoleTextStillFails(t *testing.T) {
+	ctx := context.Background()
+	builder, requests := newRevokeTestContext(t, false)
+
+	role := BotRoleID + "NotFound"
+	_, err := builder.Revoke(ctx, revokeGrant(role))
+
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "invalid role type: "+role)
+	require.Equal(t, codes.InvalidArgument, status.Code(err))
+	require.Zero(t, atomic.LoadInt32(requests))
 }
