@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"strings"
-
 	v2 "github.com/conductorone/baton-sdk/pb/c1/connector/v2"
 	"github.com/conductorone/baton-sdk/pkg/annotations"
 	"github.com/conductorone/baton-sdk/pkg/types/entitlement"
@@ -20,6 +18,7 @@ import (
 	"github.com/slack-go/slack"
 	"go.uber.org/zap"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 const (
@@ -272,12 +271,19 @@ func (o *workspaceRoleType) Revoke(
 			teamID,
 			principal.Id.Resource,
 		)
+
+	default:
+		err = uhttp.WrapErrors(codes.InvalidArgument,
+			fmt.Sprintf("invalid role type: %s", role))
 	}
 	outputAnnotations.WithRateLimiting(rateLimitData)
 
 	if err != nil {
 		// Check if the error indicates the user is already deleted/removed.
-		if strings.Contains(err.Error(), codes.NotFound.String()) {
+		// Classify by gRPC code (not the error text) so an unrelated error whose
+		// message merely contains "NotFound" cannot be mistaken for an
+		// already-revoked grant and turned into a fake success.
+		if status.Code(err) == codes.NotFound {
 			outputAnnotations.Append(&v2.GrantAlreadyRevoked{})
 			return outputAnnotations, nil
 		}
