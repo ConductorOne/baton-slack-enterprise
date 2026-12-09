@@ -27,6 +27,14 @@ var (
 		field.WithDescription("Flag indicating to use Slack-Gov environment."),
 		field.WithDefaultValue(false),
 	)
+	ExclusiveWorkspaceRolesField = field.BoolField(
+		"exclusive-workspace-roles",
+		field.WithDisplayName("One workspace role per user"),
+		field.WithDescription("Model each user's Slack workspace role as a single role (Owner, Admin or Member). "+
+			"Changing a role replaces the previous one, and revoking Owner or Admin returns the user to Member."),
+		// Suggested rather than default, so connectors whose stored config lacks the field keep today's behavior.
+		field.WithSuggestedValue(true),
+	)
 	BaseURLField = field.StringField(
 		"base-url",
 		field.WithDescription("Override the Slack API URL (for testing)"),
@@ -41,6 +49,7 @@ var (
 		AccessTokenField,
 		EnterpriseTokenField,
 		GovEnvironmentField,
+		ExclusiveWorkspaceRolesField,
 		BaseURLField,
 	}
 

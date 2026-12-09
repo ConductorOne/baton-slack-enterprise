@@ -45,6 +45,7 @@ available in the [Slack API Docs](https://api.slack.com/methods/admin.teams.list
 To work with Enterprise Grid APIs use User OAuth Token passed as 
 `--enterprise-token` along with the Bot User OAuth Token passed via `--token` flag.
 To work with GovSlack instances use `--gov-env` flag along with the `--enterprise-token`.
+Use `--exclusive-workspace-roles` to model each user's workspace role as a single role (Owner, Admin or Member): granting a role replaces the previous one, and revoking Owner or Admin makes the user a regular member.
 
 Workspaces are discovered with the Bot User OAuth Token, so every workspace the
 app is installed on syncs, including ones the user behind the User OAuth Token
@@ -116,6 +117,7 @@ Flags:
       --client-id string                                 The client ID used to authenticate with ConductorOne ($BATON_CLIENT_ID)
       --client-secret string                             The client secret used to authenticate with ConductorOne ($BATON_CLIENT_SECRET)
       --enterprise-token string                          required: The Slack user oauth token used to connect to the Slack Enterprise Grid Admin API ($BATON_ENTERPRISE_TOKEN)
+      --exclusive-workspace-roles[=true|false]           Model each user's Slack workspace role as a single role (Owner, Admin or Member). Changing a role replaces the previous one, and revoking Owner or Admin returns the user to Member. ($BATON_EXCLUSIVE_WORKSPACE_ROLES)
       --external-resource-c1z string                     The path to the c1z file to sync external baton resources with ($BATON_EXTERNAL_RESOURCE_C1Z)
       --external-resource-entitlement-id-filter string   The entitlement that external users, groups must have access to sync external baton resources ($BATON_EXTERNAL_RESOURCE_ENTITLEMENT_ID_FILTER)
   -f, --file string                                      The path to the c1z file to sync with ($BATON_FILE) (default "sync.c1z")

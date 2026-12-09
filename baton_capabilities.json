@@ -301,6 +301,9 @@
                 "permission": "admin"
               },
               {
+                "permission": "admin.users:read"
+              },
+              {
                 "permission": "admin.users:write"
               }
             ]
@@ -315,6 +318,9 @@
         "permissions": [
           {
             "permission": "admin"
+          },
+          {
+            "permission": "admin.users:read"
           },
           {
             "permission": "admin.users:write"
