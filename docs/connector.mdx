@@ -42,10 +42,10 @@ Each user holds exactly one of these roles in each workspace: **Primary Owner**,
 - **Revoking Owner or Admin** makes the user a regular member of that workspace. They stay in the workspace, and their Member role appears in C1 after the next sync.
 - If the user already holds the requested role, the task completes without changing anything in Slack.
 - The **Primary Owner** role can't be granted or changed through C1, because Slack doesn't allow it through its API.
-- If a user is an Org Admin or Org Owner, Slack doesn't allow their role to be changed in a single workspace. The task fails with an explanation, and you need to change their role at the organization level in Slack.
+- If a user is an Org Admin or Org Owner, Slack doesn't allow making them a regular member of a single workspace, so granting Member or revoking Owner or Admin fails. Change their role at the organization level in Slack instead.
 
 <Note>
-When you turn this setting on for an existing connector, the next sync removes the extra Admin and Member roles C1 showed for Owners, and the extra Member role it showed for Admins. Nothing changes in Slack. Access reviews and reports that counted Owners as Admins will show only the Owner role. Turning the setting off brings back the previous view on the next sync.
+When you turn this setting on for an existing connector, the next sync shows only each user's highest workspace role and removes the extra roles C1 showed before, such as the Admin and Member roles of an Owner. Nothing changes in Slack. Turning the setting off brings back the previous view on the next sync.
 </Note>
 
 #### With "One workspace role per user" turned off
@@ -295,7 +295,7 @@ stringData:
   BATON_GOV_ENV: true
 
   # Optional: show one workspace role per user (Owner, Admin or Member); role changes replace the previous role
-  BATON_EXCLUSIVE_WORKSPACE_ROLES: true
+  BATON_EXCLUSIVE_WORKSPACE_ROLES: "true"
 
   # Optional: include if you've configured SSO for Slack Enterprise Grid and want to manage IdP groups using C1
   BATON_SSO_ENABLED: true
