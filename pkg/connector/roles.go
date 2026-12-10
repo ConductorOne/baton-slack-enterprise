@@ -334,6 +334,9 @@ func (o *workspaceRoleType) grantExclusiveRole(
 				err,
 			)
 		}
+		if orgErr := orgAdminToRegularError(userID, err); orgErr != nil {
+			return nil, outputAnnotations, orgErr
+		}
 		return nil, outputAnnotations, fmt.Errorf("baton-slack-enterprise: failed to set workspace role %s for user %s in %s: %w", roleID, userID, teamID, err)
 	}
 
@@ -353,6 +356,18 @@ func (o *workspaceRoleType) grantExclusiveRole(
 	outputAnnotations.Append(grant.NewGrantReplaced(replaced.GetId()))
 
 	return []*v2.Grant{newGrant}, outputAnnotations, nil
+}
+
+// orgAdminToRegularError explains Slack's refusal to make an org Admin or Owner regular in one workspace.
+func orgAdminToRegularError(userID string, err error) error {
+	if !strings.Contains(err.Error(), enterprise.SlackErrOrgAdminToRegular) {
+		return nil
+	}
+	return uhttp.WrapErrors(
+		codes.FailedPrecondition,
+		fmt.Sprintf("baton-slack-enterprise: user %s is an org Admin or Owner; change their role at the org level", userID),
+		err,
+	)
 }
 
 func primaryOwnerError(userID string, teamID string) error {
@@ -485,12 +500,8 @@ func (o *workspaceRoleType) revokeExclusiveRole(
 			outputAnnotations.Append(&v2.GrantAlreadyRevoked{})
 			return outputAnnotations, nil
 		}
-		if strings.Contains(err.Error(), enterprise.SlackErrOrgAdminToRegular) {
-			return outputAnnotations, uhttp.WrapErrors(
-				codes.FailedPrecondition,
-				fmt.Sprintf("baton-slack-enterprise: user %s is an org Admin or Owner; change their role at the org level", userID),
-				err,
-			)
+		if orgErr := orgAdminToRegularError(userID, err); orgErr != nil {
+			return outputAnnotations, orgErr
 		}
 		return outputAnnotations, fmt.Errorf("baton-slack-enterprise: failed to revoke workspace role %s from user %s: %w", role, userID, err)
 	}

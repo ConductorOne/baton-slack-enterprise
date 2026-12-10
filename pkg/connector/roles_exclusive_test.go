@@ -297,6 +297,23 @@ func TestWorkspaceRoleGrantExclusiveErrors(t *testing.T) {
 		assert.Contains(t, err.Error(), "user_must_be_in_workspace")
 		assert.False(t, annos.Contains(&v2.GrantReplaced{}))
 	})
+
+	t.Run("member on org admin points to the org level", func(t *testing.T) {
+		setErr := uhttp.WrapErrors(
+			codes.FailedPrecondition,
+			"Slack API error: "+enterprise.SlackErrOrgAdminToRegular,
+			errors.New(enterprise.SlackErrOrgAdminToRegular),
+		)
+		builder, _ := newTestExclusiveRoleBuilder(t, roleAdmin, nil, setErr)
+
+		grants, annos, err := builder.Grant(ctx, grantPrincipal(), workspaceRoleEntitlement(MemberRoleID))
+
+		require.Error(t, err)
+		assert.Empty(t, grants)
+		assert.Equal(t, codes.FailedPrecondition, status.Code(err))
+		assert.Contains(t, err.Error(), "change their role at the org level")
+		assert.False(t, annos.Contains(&v2.GrantReplaced{}))
+	})
 }
 
 func TestWorkspaceRoleRevokeExclusive(t *testing.T) {
