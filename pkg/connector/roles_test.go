@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	v2 "github.com/conductorone/baton-sdk/pb/c1/connector/v2"
+	"github.com/conductorone/baton-sdk/pkg/connectorbuilder"
 	enterprise "github.com/conductorone/baton-slack-enterprise/pkg/connector/client"
 	"github.com/slack-go/slack"
 	"github.com/stretchr/testify/assert"
@@ -14,6 +15,9 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
+
+// The SDK silently wraps V1 provisioners and drops their grants, so keep this on the V2 interface.
+var _ connectorbuilder.ResourceProvisionerV2 = (*workspaceRoleType)(nil)
 
 type roleServiceCalls struct {
 	lookups  int

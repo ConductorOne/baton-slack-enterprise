@@ -223,8 +223,10 @@ func TestWorkspaceRoleGrantExclusive(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			builder, calls := newTestExclusiveRoleBuilder(t, tt.current, nil, nil)
 
-			annos, err := builder.Grant(ctx, grantPrincipal(), workspaceRoleEntitlement(tt.role))
+			grants, annos, err := builder.Grant(ctx, grantPrincipal(), workspaceRoleEntitlement(tt.role))
 			require.NoError(t, err)
+			require.Len(t, grants, 1)
+			assert.Equal(t, workspaceRoleGrant(tt.role).Id, grants[0].GetId())
 
 			assert.Equal(t, 1, calls.lookups)
 			assert.Equal(t, tt.wantSetRoles, calls.setRoles)
@@ -253,7 +255,7 @@ func TestWorkspaceRoleGrantExclusiveErrors(t *testing.T) {
 		t.Run(fmt.Sprintf("primary owner refused for %s", role), func(t *testing.T) {
 			builder, calls := newTestExclusiveRoleBuilder(t, rolePrimaryOwner, nil, nil)
 
-			_, err := builder.Grant(ctx, grantPrincipal(), workspaceRoleEntitlement(role))
+			_, _, err := builder.Grant(ctx, grantPrincipal(), workspaceRoleEntitlement(role))
 
 			require.Error(t, err)
 			assert.Equal(t, codes.FailedPrecondition, status.Code(err))
@@ -264,7 +266,7 @@ func TestWorkspaceRoleGrantExclusiveErrors(t *testing.T) {
 	t.Run("lookup error is returned and nothing is written", func(t *testing.T) {
 		builder, calls := newTestExclusiveRoleBuilder(t, nil, errors.New("boom"), nil)
 
-		_, err := builder.Grant(ctx, grantPrincipal(), workspaceRoleEntitlement(AdminRoleID))
+		_, _, err := builder.Grant(ctx, grantPrincipal(), workspaceRoleEntitlement(AdminRoleID))
 
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "boom")
@@ -275,9 +277,10 @@ func TestWorkspaceRoleGrantExclusiveErrors(t *testing.T) {
 		setErr := uhttp.WrapErrors(codes.NotFound, "not found", errors.New("user_not_found"))
 		builder, _ := newTestExclusiveRoleBuilder(t, roleNotAdminOrOwner, nil, setErr)
 
-		annos, err := builder.Grant(ctx, grantPrincipal(), workspaceRoleEntitlement(OwnerRoleID))
+		grants, annos, err := builder.Grant(ctx, grantPrincipal(), workspaceRoleEntitlement(OwnerRoleID))
 
 		require.Error(t, err)
+		assert.Empty(t, grants)
 		assert.Equal(t, codes.FailedPrecondition, status.Code(err))
 		assert.False(t, annos.Contains(&v2.GrantReplaced{}))
 	})
@@ -286,9 +289,10 @@ func TestWorkspaceRoleGrantExclusiveErrors(t *testing.T) {
 		setErr := uhttp.WrapErrors(codes.FailedPrecondition, "Slack API error: user_must_be_in_workspace", errors.New("user_must_be_in_workspace"))
 		builder, _ := newTestExclusiveRoleBuilder(t, roleNotAdminOrOwner, nil, setErr)
 
-		annos, err := builder.Grant(ctx, grantPrincipal(), workspaceRoleEntitlement(OwnerRoleID))
+		grants, annos, err := builder.Grant(ctx, grantPrincipal(), workspaceRoleEntitlement(OwnerRoleID))
 
 		require.Error(t, err)
+		assert.Empty(t, grants)
 		assert.Equal(t, codes.FailedPrecondition, status.Code(err))
 		assert.Contains(t, err.Error(), "user_must_be_in_workspace")
 		assert.False(t, annos.Contains(&v2.GrantReplaced{}))

@@ -34,6 +34,7 @@ var (
 			"Changing a role replaces the previous one, and revoking Owner or Admin returns the user to Member."),
 		// Suggested rather than default, so connectors whose stored config lacks the field keep today's behavior.
 		field.WithSuggestedValue(true),
+		field.WithDefaultValue(false),
 	)
 	BaseURLField = field.StringField(
 		"base-url",

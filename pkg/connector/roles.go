@@ -225,6 +225,7 @@ func (o *workspaceRoleType) Grant(
 	principal *v2.Resource,
 	entitlement *v2.Entitlement,
 ) (
+	[]*v2.Grant,
 	annotations.Annotations,
 	error,
 ) {
@@ -236,18 +237,18 @@ func (o *workspaceRoleType) Grant(
 			zap.String("principal_type", principal.Id.ResourceType),
 			zap.String("principal_id", principal.Id.Resource),
 		)
-		return nil, uhttp.WrapErrors(codes.InvalidArgument, "only users can be granted workspace role assignments", errors.New("invalid principal type"))
+		return nil, nil, uhttp.WrapErrors(codes.InvalidArgument, "only users can be granted workspace role assignments", errors.New("invalid principal type"))
 	}
 
 	// teamID is in the entitlement ID at second position
 	teamID, err := pkg.ParseID(entitlement.Id)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	roleID, err := pkg.ParseRole(entitlement.Id)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	if o.exclusiveWorkspaceRoles {
@@ -268,10 +269,10 @@ func (o *workspaceRoleType) Grant(
 	outputAnnotations := annotations.New()
 	outputAnnotations.WithRateLimiting(rateLimitData)
 	if err != nil {
-		return outputAnnotations, fmt.Errorf("failed to assign workspace role during grant operation: %w", err)
+		return nil, outputAnnotations, fmt.Errorf("failed to assign workspace role during grant operation: %w", err)
 	}
 
-	return outputAnnotations, nil
+	return nil, outputAnnotations, nil
 }
 
 // grantExclusiveRole moves the user to roleID and reports the role it replaced. Slack's setOwner and
@@ -282,6 +283,7 @@ func (o *workspaceRoleType) grantExclusiveRole(
 	teamID string,
 	roleID string,
 ) (
+	[]*v2.Grant,
 	annotations.Annotations,
 	error,
 ) {
@@ -296,11 +298,17 @@ func (o *workspaceRoleType) grantExclusiveRole(
 	)
 	outputAnnotations.WithRateLimiting(rateLimitData)
 	if err != nil {
-		return outputAnnotations, fmt.Errorf("baton-slack-enterprise: failed to get workspace role of user %s in %s: %w", userID, teamID, err)
+		return nil, outputAnnotations, fmt.Errorf("baton-slack-enterprise: failed to get workspace role of user %s in %s: %w", userID, teamID, err)
 	}
 
 	if current.IsPrimaryOwner {
-		return outputAnnotations, primaryOwnerError(userID, teamID)
+		return nil, outputAnnotations, primaryOwnerError(userID, teamID)
+	}
+
+	workspaceID := &v2.ResourceId{ResourceType: resourceTypeWorkspace.Id, Resource: teamID}
+	newGrant, err := newWorkspaceRoleGrant(ctx, roleID, workspaceID, principal.Id)
+	if err != nil {
+		return nil, outputAnnotations, err
 	}
 
 	currentRole := ""
@@ -313,43 +321,38 @@ func (o *workspaceRoleType) grantExclusiveRole(
 
 	if currentRole == roleID {
 		outputAnnotations.Append(&v2.GrantAlreadyExists{})
-		return outputAnnotations, nil
+		return []*v2.Grant{newGrant}, outputAnnotations, nil
 	}
 
 	rateLimitData, err = o.enterpriseService.SetWorkspaceRole(ctx, teamID, userID, roleID)
 	outputAnnotations.WithRateLimiting(rateLimitData)
 	if err != nil {
 		if status.Code(err) == codes.NotFound {
-			return outputAnnotations, uhttp.WrapErrors(
+			return nil, outputAnnotations, uhttp.WrapErrors(
 				codes.FailedPrecondition,
 				fmt.Sprintf("baton-slack-enterprise: user %s is not a member of workspace %s", userID, teamID),
 				err,
 			)
 		}
-		return outputAnnotations, fmt.Errorf("baton-slack-enterprise: failed to set workspace role %s for user %s in %s: %w", roleID, userID, teamID, err)
+		return nil, outputAnnotations, fmt.Errorf("baton-slack-enterprise: failed to set workspace role %s for user %s in %s: %w", roleID, userID, teamID, err)
 	}
 
 	replacedRole := currentRole
 	if replacedRole == "" {
 		// The admins/owners lookup can't tell a regular member from a guest, so Member has nothing to replace.
 		if roleID == MemberRoleID {
-			return outputAnnotations, nil
+			return []*v2.Grant{newGrant}, outputAnnotations, nil
 		}
 		replacedRole = MemberRoleID
 	}
 
-	replaced, err := newWorkspaceRoleGrant(
-		ctx,
-		replacedRole,
-		&v2.ResourceId{ResourceType: resourceTypeWorkspace.Id, Resource: teamID},
-		principal.Id,
-	)
+	replaced, err := newWorkspaceRoleGrant(ctx, replacedRole, workspaceID, principal.Id)
 	if err != nil {
-		return outputAnnotations, err
+		return nil, outputAnnotations, err
 	}
 	outputAnnotations.Append(grant.NewGrantReplaced(replaced.GetId()))
 
-	return outputAnnotations, nil
+	return []*v2.Grant{newGrant}, outputAnnotations, nil
 }
 
 func primaryOwnerError(userID string, teamID string) error {

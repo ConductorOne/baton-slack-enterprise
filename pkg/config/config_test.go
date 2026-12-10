@@ -43,6 +43,6 @@ func TestValidateConfig(t *testing.T) {
 // Only new connectors get the suggested value; configs without the field keep the legacy role model.
 func TestExclusiveWorkspaceRolesField(t *testing.T) {
 	assert.Equal(t, true, ExclusiveWorkspaceRolesField.SuggestedValue)
-	assert.NotEqual(t, true, ExclusiveWorkspaceRolesField.DefaultValue)
+	assert.Equal(t, false, ExclusiveWorkspaceRolesField.DefaultValue)
 	assert.False(t, (&SlackEnterprise{}).ExclusiveWorkspaceRoles)
 }
