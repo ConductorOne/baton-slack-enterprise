@@ -10,6 +10,8 @@ import (
 type SlackEnterpriseService interface {
 	AddUser(ctx context.Context, teamID, userID string) (*v2.RateLimitDescription, error)
 	RemoveUser(ctx context.Context, teamID, userID string) (*v2.RateLimitDescription, error)
+	GetWorkspaceUserRole(ctx context.Context, teamID, userID string, filter *WorkspaceUserFilter) (*WorkspaceUserRole, *v2.RateLimitDescription, error)
+	SetWorkspaceRole(ctx context.Context, teamID, userID, roleID string) (*v2.RateLimitDescription, error)
 }
 
 // SlackEnterpriseServiceImpl is the default implementation that calls the actual API.
@@ -27,4 +29,16 @@ func (s *SlackEnterpriseServiceImpl) AddUser(ctx context.Context, teamID, userID
 
 func (s *SlackEnterpriseServiceImpl) RemoveUser(ctx context.Context, teamID, userID string) (*v2.RateLimitDescription, error) {
 	return s.client.RemoveUser(ctx, teamID, userID)
+}
+
+func (s *SlackEnterpriseServiceImpl) GetWorkspaceUserRole(
+	ctx context.Context,
+	teamID, userID string,
+	filter *WorkspaceUserFilter,
+) (*WorkspaceUserRole, *v2.RateLimitDescription, error) {
+	return s.client.GetWorkspaceUserRole(ctx, teamID, userID, filter)
+}
+
+func (s *SlackEnterpriseServiceImpl) SetWorkspaceRole(ctx context.Context, teamID, userID, roleID string) (*v2.RateLimitDescription, error) {
+	return s.client.SetWorkspaceRole(ctx, teamID, userID, roleID)
 }

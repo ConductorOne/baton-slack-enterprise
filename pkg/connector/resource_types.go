@@ -99,6 +99,7 @@ var (
 			capabilityPermissions(
 				// User Token Scopes
 				"admin",
+				"admin.users:read",
 				"admin.users:write",
 			),
 		),

@@ -24,6 +24,8 @@ const (
 	// SlackErrNoSuchSubteam is returned by the Slack API for user groups. We determined
 	// empirically that retrying on this error resolves the issue.
 	SlackErrNoSuchSubteam = "no_such_subteam"
+	// SlackErrOrgAdminToRegular is returned by admin.users.setRegular for org-level Admins and Owners.
+	SlackErrOrgAdminToRegular = "cannot_set_org_admin_to_regular_at_workspace_level"
 
 	ScimVersionV2 = "v2"
 	ScimVersionV1 = "v1"
@@ -287,6 +289,70 @@ func (c *Client) GetUsers(
 		response.ResponseMetadata.NextCursor,
 		ratelimitData,
 		nil
+}
+
+// GetWorkspaceUserRole returns the role flags of userID in teamID, optionally narrowed by filter.
+// Slack has no workspace-scoped single-user lookup: users.info takes no team_id.
+func (c *Client) GetWorkspaceUserRole(
+	ctx context.Context,
+	teamID string,
+	userID string,
+	filter *WorkspaceUserFilter,
+) (
+	*WorkspaceUserRole,
+	*v2.RateLimitDescription,
+	error,
+) {
+	cursor := ""
+	for {
+		if err := ctx.Err(); err != nil {
+			return nil, nil, err
+		}
+
+		values := map[string]interface{}{teamIDKey: teamID}
+		if filter != nil {
+			if filter.AdminsOnly {
+				values["include_admins"] = true
+			}
+			if filter.OwnersOnly {
+				values["include_owners"] = true
+			}
+		}
+		if cursor != "" {
+			values["cursor"] = cursor
+		}
+
+		var response struct {
+			BaseResponse
+			Users []UserAdmin `json:"users"`
+			Pagination
+		}
+
+		ratelimitData, err := c.post(ctx, UrlPathGetUsersAdmin, &response, values, false)
+		if err != nil {
+			return nil, ratelimitData, err
+		}
+
+		for _, user := range response.Users {
+			if user.ID == userID {
+				return &WorkspaceUserRole{
+					Found:          true,
+					IsPrimaryOwner: user.IsPrimaryOwner,
+					IsOwner:        user.IsOwner,
+					IsAdmin:        user.IsAdmin,
+				}, ratelimitData, nil
+			}
+		}
+
+		nextCursor := response.ResponseMetadata.NextCursor
+		if nextCursor == "" {
+			return &WorkspaceUserRole{}, ratelimitData, nil
+		}
+		if nextCursor == cursor {
+			return nil, ratelimitData, fmt.Errorf("admin.users.list returned the same cursor twice for team %s", teamID)
+		}
+		cursor = nextCursor
+	}
 }
 
 // GetTeams returns the teams of the given enterprise.

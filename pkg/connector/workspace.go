@@ -34,6 +34,7 @@ type workspaceResourceType struct {
 	// capabilities factory.
 	skipWorkspaceRoleResourceType  bool
 	skipEnterpriseRoleResourceType bool
+	exclusiveWorkspaceRoles        bool
 }
 
 func (o *workspaceResourceType) ResourceType(_ context.Context) *v2.ResourceType {
@@ -46,6 +47,7 @@ func workspaceBuilder(
 	enterpriseClient *enterprise.Client,
 	skipWorkspaceRoleResourceType bool,
 	skipEnterpriseRoleResourceType bool,
+	exclusiveWorkspaceRoles bool,
 ) *workspaceResourceType {
 	return &workspaceResourceType{
 		resourceType:                   resourceTypeWorkspace,
@@ -55,7 +57,34 @@ func workspaceBuilder(
 		enterpriseService:              enterprise.NewSlackEnterpriseService(enterpriseClient),
 		skipWorkspaceRoleResourceType:  skipWorkspaceRoleResourceType,
 		skipEnterpriseRoleResourceType: skipEnterpriseRoleResourceType,
+		exclusiveWorkspaceRoles:        exclusiveWorkspaceRoles,
 	}
+}
+
+// workspaceRoleIDs returns the workspace roles a user holds. Slack reports roles as flags and sets
+// is_admin on Owners too; when exclusive, only the highest of Primary Owner, Owner, Admin and Member is kept.
+func workspaceRoleIDs(user enterprise.User, exclusive bool) []string {
+	var ids []string
+	hasRole := false
+	add := func(roleID string, ok bool, ranked bool) {
+		if !ok || (ranked && exclusive && hasRole) {
+			return
+		}
+		ids = append(ids, roleID)
+		if ranked {
+			hasRole = true
+		}
+	}
+
+	add(PrimaryOwnerRoleID, user.IsPrimaryOwner, true)
+	add(OwnerRoleID, user.IsOwner, true)
+	add(AdminRoleID, user.IsAdmin, true)
+	add(SingleChannelGuestRoleID, user.IsRestricted && user.IsUltraRestricted, false)
+	add(MultiChannelGuestRoleID, user.IsRestricted && !user.IsUltraRestricted, false)
+	add(InvitedMemberRoleID, user.IsInvitedUser, false)
+	add(MemberRoleID, !user.IsRestricted && !user.IsUltraRestricted && !user.IsInvitedUser && !user.IsBot && !user.Deleted, true)
+	add(BotRoleID, user.IsBot, false)
+	return ids
 }
 
 // Create a new connector resource for a Slack workspace.
@@ -197,68 +226,12 @@ func (o *workspaceResourceType) Grants(
 
 		// Cross-type workspace_role grants, emitted here as an optimization.
 		if !o.skipWorkspaceRoleResourceType {
-			if user.IsPrimaryOwner {
-				rr, err := roleResource(ctx, PrimaryOwnerRoleID, resource.Id)
+			for _, roleID := range workspaceRoleIDs(user, o.exclusiveWorkspaceRoles) {
+				g, err := newWorkspaceRoleGrant(ctx, roleID, resource.Id, userID)
 				if err != nil {
 					return nil, nil, err
 				}
-				rv = append(rv, grant.NewGrant(rr, RoleAssignmentEntitlement, userID))
-			}
-
-			if user.IsOwner {
-				rr, err := roleResource(ctx, OwnerRoleID, resource.Id)
-				if err != nil {
-					return nil, nil, err
-				}
-				rv = append(rv, grant.NewGrant(rr, RoleAssignmentEntitlement, userID))
-			}
-
-			if user.IsAdmin {
-				rr, err := roleResource(ctx, AdminRoleID, resource.Id)
-				if err != nil {
-					return nil, nil, err
-				}
-				rv = append(rv, grant.NewGrant(rr, RoleAssignmentEntitlement, userID))
-			}
-
-			if user.IsRestricted {
-				if user.IsUltraRestricted {
-					rr, err := roleResource(ctx, SingleChannelGuestRoleID, resource.Id)
-					if err != nil {
-						return nil, nil, err
-					}
-					rv = append(rv, grant.NewGrant(rr, RoleAssignmentEntitlement, userID))
-				} else {
-					rr, err := roleResource(ctx, MultiChannelGuestRoleID, resource.Id)
-					if err != nil {
-						return nil, nil, err
-					}
-					rv = append(rv, grant.NewGrant(rr, RoleAssignmentEntitlement, userID))
-				}
-			}
-
-			if user.IsInvitedUser {
-				rr, err := roleResource(ctx, InvitedMemberRoleID, resource.Id)
-				if err != nil {
-					return nil, nil, err
-				}
-				rv = append(rv, grant.NewGrant(rr, RoleAssignmentEntitlement, userID))
-			}
-
-			if !user.IsRestricted && !user.IsUltraRestricted && !user.IsInvitedUser && !user.IsBot && !user.Deleted {
-				rr, err := roleResource(ctx, MemberRoleID, resource.Id)
-				if err != nil {
-					return nil, nil, err
-				}
-				rv = append(rv, grant.NewGrant(rr, RoleAssignmentEntitlement, userID))
-			}
-
-			if user.IsBot {
-				rr, err := roleResource(ctx, BotRoleID, resource.Id)
-				if err != nil {
-					return nil, nil, err
-				}
-				rv = append(rv, grant.NewGrant(rr, RoleAssignmentEntitlement, userID))
+				rv = append(rv, g)
 			}
 		}
 
