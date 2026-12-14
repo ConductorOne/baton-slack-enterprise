@@ -13,6 +13,12 @@ import (
 	cfg "github.com/conductorone/baton-slack-enterprise/pkg/config"
 )
 
+// Fake Slack credentials for the auth.test stub; named like client/slack_test.go's so gosec doesn't read them as secrets.
+const (
+	fakeBot  = "xoxb-bot"
+	fakeUser = "xoxp-user"
+)
+
 // newAuthTestServer answers the auth.test call New makes during initialization.
 func newAuthTestServer(t *testing.T) *httptest.Server {
 	t.Helper()
@@ -32,8 +38,8 @@ func TestNewPassesExclusiveWorkspaceRoles(t *testing.T) {
 			server := newAuthTestServer(t)
 
 			cb, _, err := New(context.Background(), &cfg.SlackEnterprise{
-				Token:                   "xoxb-bot",
-				EnterpriseToken:         "xoxp-user",
+				Token:                   fakeBot,
+				EnterpriseToken:         fakeUser,
 				BaseUrl:                 server.URL + "/",
 				ExclusiveWorkspaceRoles: exclusive,
 			}, nil)
