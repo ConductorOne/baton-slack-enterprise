@@ -35,14 +35,13 @@ How C1 shows and changes workspace roles depends on the **One workspace role per
 
 #### With "One workspace role per user" turned on
 
-Each user holds exactly one of these roles in each workspace: **Primary Owner**, **Owner**, **Admin**, or **Member**. Guest, Invited member, and Bot roles aren't affected.
+Each user holds exactly one of these roles in each workspace: **Primary Owner**, **Owner**, **Admin**, or **Member**. The Guest, Invited member, and Bot roles aren't part of this ranking.
 
 - **Granting a role replaces the user's current role.** For example, granting Admin to an Owner makes them an Admin, and granting Owner to an Admin makes them an Owner. C1 shows the change before the request is approved.
-- **Granting Member** to an Owner or Admin makes them a regular member of the workspace.
+- **Granting Member** to an Owner or Admin makes them a regular member of the workspace. Granting Member to a single-channel or multi-channel guest converts them to a full member.
 - **Revoking Owner or Admin** makes the user a regular member of that workspace. They stay in the workspace, and their Member role appears in C1 after the next sync.
 - If the user already holds the requested role, the task completes without changing anything in Slack.
-- The **Primary Owner** role can't be granted or changed through C1, because Slack doesn't allow it through its API.
-- If a user is an Org Admin or Org Owner, Slack doesn't allow making them a regular member of a single workspace, so granting Member or revoking Owner or Admin fails. Change their role at the organization level in Slack instead.
+- If a user is an Org Admin or Org Owner, Slack doesn't allow making them a regular member of a single workspace, so granting Member or revoking Owner or Admin fails with `is an org Admin or Owner; change their role at the org level`. Change their role at the organization level in Slack instead.
 
 <Note>
 When you turn this setting on for an existing connector, the next sync shows only each user's highest workspace role and removes the extra roles C1 showed before, such as the Admin and Member roles of an Owner. Nothing changes in Slack. Turning the setting off brings back the previous view on the next sync.
@@ -52,7 +51,7 @@ When you turn this setting on for an existing connector, the next sync shows onl
 
 In Slack, every workspace Owner is also an Admin, so C1 shows Owners with the **Owner**, **Admin**, and **Member** roles, and Admins with the **Admin** and **Member** roles. Revoking **Owner** or **Admin** makes the user a regular member of that workspace.
 
-In both modes, the **Primary Owner**, **Multi Channel Guest**, **Single Channel Guest**, **Invited member**, and **Bot** roles can't be revoked through C1. Slack doesn't allow the Primary Owner to be changed through its API.
+In both modes, the **Primary Owner** role can't be granted or changed through C1, because Slack doesn't allow it through its API.
 
 ### Connector actions
 

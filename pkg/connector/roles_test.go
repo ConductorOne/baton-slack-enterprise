@@ -8,6 +8,8 @@ import (
 
 	v2 "github.com/conductorone/baton-sdk/pb/c1/connector/v2"
 	"github.com/conductorone/baton-sdk/pkg/connectorbuilder"
+	resources "github.com/conductorone/baton-sdk/pkg/types/resource"
+	"github.com/conductorone/baton-sdk/pkg/types/sessions"
 	enterprise "github.com/conductorone/baton-slack-enterprise/pkg/connector/client"
 	"github.com/slack-go/slack"
 	"github.com/stretchr/testify/assert"
@@ -38,11 +40,9 @@ func newTestWorkspaceRoleBuilder(
 		GetWorkspaceUserRoleFunc: func(
 			_ context.Context,
 			teamID, userID string,
-			filter *enterprise.WorkspaceUserFilter,
 		) (*enterprise.WorkspaceUserRole, *v2.RateLimitDescription, error) {
 			assert.Equal(t, testTeamResID, teamID)
 			assert.Equal(t, testUserResID, userID)
-			assert.Equal(t, &enterprise.WorkspaceUserFilter{AdminsOnly: true, OwnersOnly: true}, filter)
 			calls.lookups++
 			return current, nil, lookupErr
 		},
@@ -128,4 +128,73 @@ func TestWorkspaceRoleRevokeLegacy(t *testing.T) {
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "invalid_role_for_user")
 	})
+}
+
+// With exclusive roles off, Grant sets the requested role directly, without a role lookup.
+func TestWorkspaceRoleGrantLegacy(t *testing.T) {
+	ctx := context.Background()
+
+	for _, role := range []string{OwnerRoleID, AdminRoleID, MemberRoleID} {
+		t.Run(role, func(t *testing.T) {
+			builder, calls := newTestWorkspaceRoleBuilder(t, nil, nil, nil)
+
+			grants, _, err := builder.Grant(ctx, grantPrincipal(), workspaceRoleEntitlement(role))
+
+			require.NoError(t, err)
+			assert.Empty(t, grants)
+			assert.Zero(t, calls.lookups)
+			assert.Equal(t, []string{role}, calls.setRoles)
+		})
+	}
+
+	t.Run("slack errors are returned with the connector prefix", func(t *testing.T) {
+		builder, _ := newTestWorkspaceRoleBuilder(t, nil, nil, errors.New("invalid_role_for_user"))
+
+		_, _, err := builder.Grant(ctx, grantPrincipal(), workspaceRoleEntitlement(AdminRoleID))
+
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "baton-slack-enterprise:")
+		assert.Contains(t, err.Error(), "invalid_role_for_user")
+	})
+}
+
+// Slack has no API to assign the Primary Owner role, so Grant refuses it before calling Slack in both modes.
+func TestWorkspaceRoleGrantPrimaryOwnerRefused(t *testing.T) {
+	ctx := context.Background()
+
+	for _, exclusive := range []bool{false, true} {
+		t.Run(fmt.Sprintf("exclusive=%t", exclusive), func(t *testing.T) {
+			builder, calls := newTestWorkspaceRoleBuilder(t, nil, nil, nil)
+			builder.exclusiveWorkspaceRoles = exclusive
+
+			grants, _, err := builder.Grant(ctx, grantPrincipal(), workspaceRoleEntitlement(PrimaryOwnerRoleID))
+
+			require.Error(t, err)
+			assert.Empty(t, grants)
+			assert.Equal(t, codes.FailedPrecondition, status.Code(err))
+			assert.Contains(t, err.Error(), "Primary Owner role")
+			assert.Zero(t, calls.lookups)
+			assert.Empty(t, calls.setRoles)
+		})
+	}
+}
+
+func TestWorkspaceRoleEntitlementsUseService(t *testing.T) {
+	builder, _ := newTestWorkspaceRoleBuilder(t, nil, nil, nil)
+	mock, ok := builder.enterpriseService.(*enterprise.MockSlackEnterpriseService)
+	require.True(t, ok)
+	mock.GetWorkspaceNamesFunc = func(_ context.Context, _ sessions.SessionStore, ids []string) (map[string]string, []string, error) {
+		assert.Equal(t, []string{testTeamResID}, ids)
+		return map[string]string{testTeamResID: "Acme"}, nil, nil
+	}
+
+	workspaceID := &v2.ResourceId{ResourceType: resourceTypeWorkspace.Id, Resource: testTeamResID}
+	rr, err := roleResource(context.Background(), AdminRoleID, workspaceID)
+	require.NoError(t, err)
+
+	ents, _, err := builder.Entitlements(context.Background(), rr, resources.SyncOpAttrs{})
+
+	require.NoError(t, err)
+	require.Len(t, ents, 1)
+	assert.Equal(t, "Acme workspace Admin role", ents[0].GetDisplayName())
 }

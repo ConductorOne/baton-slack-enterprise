@@ -64,7 +64,6 @@ func workspaceRoleExclusionGroup(teamID string) string {
 type workspaceRoleType struct {
 	resourceType      *v2.ResourceType
 	client            *slack.Client
-	enterpriseClient  *enterprise.Client
 	enterpriseService enterprise.SlackEnterpriseService
 	enterpriseID      string
 	// exclusiveWorkspaceRoles models Primary Owner, Owner, Admin and Member as one role per user and workspace.
@@ -84,7 +83,6 @@ func workspaceRoleBuilder(
 	return &workspaceRoleType{
 		resourceType:            resourceTypeWorkspaceRole,
 		client:                  client,
-		enterpriseClient:        enterpriseClient,
 		enterpriseService:       enterprise.NewSlackEnterpriseService(enterpriseClient),
 		enterpriseID:            enterpriseID,
 		exclusiveWorkspaceRoles: exclusiveWorkspaceRoles,
@@ -164,7 +162,7 @@ func (o *workspaceRoleType) Entitlements(
 	*resources.SyncOpResults,
 	error,
 ) {
-	found, missing, err := o.enterpriseClient.GetWorkspaceNames(ctx, attrs.Session, []string{resource.ParentResourceId.Resource})
+	found, missing, err := o.enterpriseService.GetWorkspaceNames(ctx, attrs.Session, []string{resource.ParentResourceId.Resource})
 	if err != nil {
 		return nil, nil, fmt.Errorf("error getting workspace name for workspace id %s: %w", resource.ParentResourceId.Resource, err)
 	}
@@ -251,6 +249,10 @@ func (o *workspaceRoleType) Grant(
 		return nil, nil, err
 	}
 
+	if roleID == PrimaryOwnerRoleID {
+		return nil, nil, primaryOwnerNotGrantableError(teamID)
+	}
+
 	if o.exclusiveWorkspaceRoles {
 		switch roleID {
 		case OwnerRoleID, AdminRoleID, MemberRoleID:
@@ -259,7 +261,7 @@ func (o *workspaceRoleType) Grant(
 	}
 
 	var rateLimitData *v2.RateLimitDescription
-	rateLimitData, err = o.enterpriseClient.SetWorkspaceRole(
+	rateLimitData, err = o.enterpriseService.SetWorkspaceRole(
 		ctx,
 		teamID,
 		principal.Id.Resource,
@@ -269,7 +271,7 @@ func (o *workspaceRoleType) Grant(
 	outputAnnotations := annotations.New()
 	outputAnnotations.WithRateLimiting(rateLimitData)
 	if err != nil {
-		return nil, outputAnnotations, fmt.Errorf("failed to assign workspace role during grant operation: %w", err)
+		return nil, outputAnnotations, fmt.Errorf("baton-slack-enterprise: failed to assign workspace role during grant operation: %w", err)
 	}
 
 	return nil, outputAnnotations, nil
@@ -294,7 +296,6 @@ func (o *workspaceRoleType) grantExclusiveRole(
 		ctx,
 		teamID,
 		userID,
-		&enterprise.WorkspaceUserFilter{AdminsOnly: true, OwnersOnly: true},
 	)
 	outputAnnotations.WithRateLimiting(rateLimitData)
 	if err != nil {
@@ -308,7 +309,7 @@ func (o *workspaceRoleType) grantExclusiveRole(
 	workspaceID := &v2.ResourceId{ResourceType: resourceTypeWorkspace.Id, Resource: teamID}
 	newGrant, err := newWorkspaceRoleGrant(ctx, roleID, workspaceID, principal.Id)
 	if err != nil {
-		return nil, outputAnnotations, err
+		return nil, outputAnnotations, fmt.Errorf("baton-slack-enterprise: failed to build grant of workspace role %s: %w", roleID, err)
 	}
 
 	currentRole := ""
@@ -351,7 +352,7 @@ func (o *workspaceRoleType) grantExclusiveRole(
 
 	replaced, err := newWorkspaceRoleGrant(ctx, replacedRole, workspaceID, principal.Id)
 	if err != nil {
-		return nil, outputAnnotations, err
+		return nil, outputAnnotations, fmt.Errorf("baton-slack-enterprise: failed to build replaced grant of workspace role %s: %w", replacedRole, err)
 	}
 	outputAnnotations.Append(grant.NewGrantReplaced(replaced.GetId()))
 
@@ -367,6 +368,18 @@ func orgAdminToRegularError(userID string, err error) error {
 		codes.FailedPrecondition,
 		fmt.Sprintf("baton-slack-enterprise: user %s is an org Admin or Owner; change their role at the org level", userID),
 		err,
+	)
+}
+
+// primaryOwnerNotGrantableError refuses a Primary Owner grant before calling Slack, which has no API to assign that role.
+func primaryOwnerNotGrantableError(teamID string) error {
+	return uhttp.WrapErrors(
+		codes.FailedPrecondition,
+		fmt.Sprintf(
+			"baton-slack-enterprise: the Primary Owner role of workspace %s can't be granted; Slack does not allow assigning it through the API",
+			teamID,
+		),
+		errors.New("cannot grant primary owner"),
 	)
 }
 
@@ -444,7 +457,7 @@ func (o *workspaceRoleType) Revoke(
 			outputAnnotations.Append(&v2.GrantAlreadyRevoked{})
 			return outputAnnotations, nil
 		}
-		return outputAnnotations, fmt.Errorf("failed to revoke workspace role during revoke operation: %w", err)
+		return outputAnnotations, fmt.Errorf("baton-slack-enterprise: failed to revoke workspace role during revoke operation: %w", err)
 	}
 
 	return outputAnnotations, nil
@@ -466,7 +479,6 @@ func (o *workspaceRoleType) revokeExclusiveRole(
 		ctx,
 		teamID,
 		userID,
-		&enterprise.WorkspaceUserFilter{AdminsOnly: true, OwnersOnly: true},
 	)
 	outputAnnotations.WithRateLimiting(rateLimitData)
 	if err != nil {

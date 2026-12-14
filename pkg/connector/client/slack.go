@@ -291,13 +291,13 @@ func (c *Client) GetUsers(
 		nil
 }
 
-// GetWorkspaceUserRole returns the role flags of userID in teamID, optionally narrowed by filter.
+// GetWorkspaceUserRole returns the role flags of userID in teamID, looking only at the workspace's admins and owners.
+// A user who is neither comes back with Found false, which callers read as "not an admin or owner".
 // Slack has no workspace-scoped single-user lookup: users.info takes no team_id.
 func (c *Client) GetWorkspaceUserRole(
 	ctx context.Context,
 	teamID string,
 	userID string,
-	filter *WorkspaceUserFilter,
 ) (
 	*WorkspaceUserRole,
 	*v2.RateLimitDescription,
@@ -309,14 +309,11 @@ func (c *Client) GetWorkspaceUserRole(
 			return nil, nil, err
 		}
 
-		values := map[string]interface{}{teamIDKey: teamID}
-		if filter != nil {
-			if filter.AdminsOnly {
-				values["include_admins"] = true
-			}
-			if filter.OwnersOnly {
-				values["include_owners"] = true
-			}
+		// include_admins and include_owners return the union of both.
+		values := map[string]interface{}{
+			teamIDKey:        teamID,
+			"include_admins": true,
+			"include_owners": true,
 		}
 		if cursor != "" {
 			values["cursor"] = cursor
