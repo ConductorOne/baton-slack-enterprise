@@ -34,6 +34,7 @@ type workspaceResourceType struct {
 	// capabilities factory.
 	skipWorkspaceRoleResourceType  bool
 	skipEnterpriseRoleResourceType bool
+	skipDeletedUsers               bool
 }
 
 func (o *workspaceResourceType) ResourceType(_ context.Context) *v2.ResourceType {
@@ -46,6 +47,7 @@ func workspaceBuilder(
 	enterpriseClient *enterprise.Client,
 	skipWorkspaceRoleResourceType bool,
 	skipEnterpriseRoleResourceType bool,
+	skipDeletedUsers bool,
 ) *workspaceResourceType {
 	return &workspaceResourceType{
 		resourceType:                   resourceTypeWorkspace,
@@ -55,6 +57,7 @@ func workspaceBuilder(
 		enterpriseService:              enterprise.NewSlackEnterpriseService(enterpriseClient),
 		skipWorkspaceRoleResourceType:  skipWorkspaceRoleResourceType,
 		skipEnterpriseRoleResourceType: skipEnterpriseRoleResourceType,
+		skipDeletedUsers:               skipDeletedUsers,
 	}
 }
 
@@ -186,8 +189,14 @@ func (o *workspaceResourceType) Grants(
 	}
 
 	var rv []*v2.Grant
+	skippedDeleted := 0
 	for _, user := range users {
 		if user.IsStranger {
+			continue
+		}
+		// users.list reports users removed from this team, or deactivated, as deleted.
+		if o.skipDeletedUsers && user.Deleted {
+			skippedDeleted++
 			continue
 		}
 		userID, err := resources.NewResourceID(resourceTypeUser, user.ID)
@@ -291,6 +300,14 @@ func (o *workspaceResourceType) Grants(
 		// confused about Workspace vs Workspace Role? check this link:
 		// https://github.com/ConductorOne/baton-slack/pull/4
 		rv = append(rv, grant.NewGrant(resource, memberEntitlement, userID))
+	}
+
+	if skippedDeleted > 0 {
+		ctxzap.Extract(ctx).Debug(
+			"skipped grants of deleted users",
+			zap.String("team_id", resource.Id.Resource),
+			zap.Int("skipped_deleted_users", skippedDeleted),
+		)
 	}
 
 	return rv, &resources.SyncOpResults{
