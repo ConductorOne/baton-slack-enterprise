@@ -141,3 +141,44 @@ func TestWorkspaceGrants_SkipDeletedUsers(t *testing.T) {
 		})
 	}
 }
+
+const scimUsersResponse = `{
+  "totalResults": 250,
+  "itemsPerPage": 3,
+  "startIndex": 1,
+  "Resources": [
+    {"id": "U1", "userName": "active", "active": true},
+    {"id": "U2", "userName": "inactive-1", "active": false},
+    {"id": "U3", "userName": "inactive-2", "active": false}
+  ]
+}`
+
+func TestUserList_SkipDeletedUsers(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		skipDeleted bool
+		wantIDs     []string
+	}{
+		{"inactive users skipped when flag is on", true, []string{"U1"}},
+		{"inactive users kept when flag is off", false, []string{"U1", "U2", "U3"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := newTestEnterpriseClient(t, scimUsersResponse)
+			b := userBuilder(&slack.Client{}, "test-enterprise", c, tc.skipDeleted)
+
+			users, results, err := b.List(context.Background(), nil, resources.SyncOpAttrs{PageToken: pagination.Token{}})
+			require.NoError(t, err)
+
+			ids := make([]string, 0, len(users))
+			for _, u := range users {
+				ids = append(ids, u.GetId().GetResource())
+				if u.GetId().GetResource() != "U1" {
+					require.Equal(t, v2.Status_ResourceStatus(v2.UserTrait_Status_STATUS_DISABLED), u.GetStatus().GetStatus())
+				}
+			}
+			require.Equal(t, tc.wantIDs, ids)
+			// Paging follows the SCIM counts, not the number of emitted users.
+			require.Equal(t, "101", results.NextPageToken)
+		})
+	}
+}

@@ -192,7 +192,7 @@ func New(ctx context.Context, config *cfg.SlackEnterprise, opts *cli.ConnectorOp
 
 func (s *Slack) ResourceSyncers(ctx context.Context) []connectorbuilder.ResourceSyncerV2 {
 	return []connectorbuilder.ResourceSyncerV2{
-		userBuilder(s.client, s.enterpriseID, s.enterpriseClient),
+		userBuilder(s.client, s.enterpriseID, s.enterpriseClient, s.skipDeletedUsers),
 		workspaceBuilder(s.client, s.enterpriseID, s.enterpriseClient, s.skipWorkspaceRoleResourceType, s.skipEnterpriseRoleResourceType, s.skipDeletedUsers),
 		userGroupBuilder(s.enterpriseID, s.enterpriseClient),
 		workspaceRoleBuilder(s.client, s.enterpriseID, s.enterpriseClient),
