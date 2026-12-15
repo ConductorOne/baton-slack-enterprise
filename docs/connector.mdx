@@ -185,6 +185,13 @@ Paste the bot token into the **Bot token** field.
 If you're using a GovSlack instance, click the checkmark to **Enable GovSlack**.
 </Step>
 <Step>
+**Optional.** Click the checkmark to **Skip deleted users** if you don't want C1 to show Slack users who were deactivated, or workspace access and roles for people who were removed from a workspace.
+
+<Note>
+If C1 already shows deactivated users, or workspace access for people who were removed from a workspace, they will stop showing in C1 after the next sync once this setting is on.
+</Note>
+</Step>
+<Step>
 Click **Save**.
 </Step>
 <Step>
@@ -265,6 +272,9 @@ stringData:
 
   # Optional: include if you're using a GovSlack instance
   BATON_GOV_ENV: true
+
+  # Optional: include if you don't want to sync deactivated users, or workspace access and roles of users removed from a workspace
+  BATON_SKIP_DELETED_USERS: true
 
   # Optional: include if you've configured SSO for Slack Enterprise Grid and want to manage IdP groups using C1
   BATON_SSO_ENABLED: true

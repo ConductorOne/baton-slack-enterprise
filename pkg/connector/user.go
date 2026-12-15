@@ -13,6 +13,7 @@ import (
 	enterprise "github.com/conductorone/baton-slack-enterprise/pkg/connector/client"
 	"github.com/grpc-ecosystem/go-grpc-middleware/logging/zap/ctxzap"
 	"github.com/slack-go/slack"
+	"go.uber.org/zap"
 	"google.golang.org/grpc/codes"
 )
 
@@ -21,6 +22,7 @@ type userResourceType struct {
 	client           *slack.Client
 	enterpriseID     string
 	enterpriseClient *enterprise.Client
+	skipDeletedUsers bool
 }
 
 func (o *userResourceType) ResourceType(_ context.Context) *v2.ResourceType {
@@ -199,12 +201,20 @@ func (o *userResourceType) listScimAPI(ctx context.Context, parentResourceID *v2
 	}
 
 	rv := make([]*v2.Resource, 0, len(response.Resources))
+	skippedInactive := 0
 	for _, user := range response.Resources {
+		if o.skipDeletedUsers && !user.Active {
+			skippedInactive++
+			continue
+		}
 		userResource, err := o.scimUserResource(ctx, user)
 		if err != nil {
 			return nil, &resource.SyncOpResults{Annotations: annos}, fmt.Errorf("error creating user resource: %w", err)
 		}
 		rv = append(rv, userResource)
+	}
+	if skippedInactive > 0 {
+		l.Debug("skipped deactivated SCIM users", zap.Int("skipped_deleted_users", skippedInactive))
 	}
 
 	var nextPageToken string
@@ -293,11 +303,13 @@ func userBuilder(
 	client *slack.Client,
 	enterpriseID string,
 	enterpriseClient *enterprise.Client,
+	skipDeletedUsers bool,
 ) *userResourceType {
 	return &userResourceType{
 		resourceType:     resourceTypeUser,
 		client:           client,
 		enterpriseID:     enterpriseID,
 		enterpriseClient: enterpriseClient,
+		skipDeletedUsers: skipDeletedUsers,
 	}
 }

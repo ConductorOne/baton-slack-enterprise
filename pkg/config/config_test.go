@@ -5,6 +5,7 @@ import (
 
 	"github.com/conductorone/baton-sdk/pkg/field"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestValidateConfig(t *testing.T) {
@@ -18,6 +19,15 @@ func TestValidateConfig(t *testing.T) {
 			config: &SlackEnterprise{ //nolint:gosec // Not real credentials, test values only
 				Token:           "xoxb-test-token",
 				EnterpriseToken: "xoxp-test-enterprise-token",
+			},
+			wantErr: false,
+		},
+		{
+			name: "valid config - skip deleted users enabled",
+			config: &SlackEnterprise{ //nolint:gosec // Not real credentials, test values only
+				Token:            "xoxb-test-token",
+				EnterpriseToken:  "xoxp-test-enterprise-token",
+				SkipDeletedUsers: true,
 			},
 			wantErr: false,
 		},
@@ -38,4 +48,14 @@ func TestValidateConfig(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestSkipDeletedUsersField(t *testing.T) {
+	def, err := field.GetDefaultValue[bool](SkipDeletedUsersField)
+	require.NoError(t, err)
+	require.NotNil(t, def)
+	assert.False(t, *def)
+
+	assert.False(t, (&SlackEnterprise{}).GetBool(SkipDeletedUsersField.FieldName))
+	assert.True(t, (&SlackEnterprise{SkipDeletedUsers: true}).GetBool(SkipDeletedUsersField.FieldName))
 }
