@@ -196,3 +196,12 @@ type ScimOperate struct {
 type UserID struct {
 	Value string `json:"value"`
 }
+
+// WorkspaceUserRole holds a user's role flags in a single workspace.
+// Found is false when the user is not an admin or owner of the workspace.
+type WorkspaceUserRole struct {
+	Found          bool
+	IsPrimaryOwner bool
+	IsOwner        bool
+	IsAdmin        bool
+}
