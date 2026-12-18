@@ -30,8 +30,10 @@ Additional scopes for User Token are:
   - admin.usergroups:read
   - admin.users:read
 
-For provisioning you will need this scope.
+For provisioning you will need these scopes.
   - admin.users:write
+  - admin.roles:write
+  - usergroups:write
 
 5. **Permissions for User Activation/Deactivation Actions**: To use the enable_user and disable_user actions, you need:
   - An Enterprise Grid token with admin permissions in order to access the SCIM API
