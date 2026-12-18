@@ -50,6 +50,13 @@ func TestValidateConfig(t *testing.T) {
 	}
 }
 
+// Only new connectors get the suggested value; configs without the field keep the legacy role model.
+func TestExclusiveWorkspaceRolesField(t *testing.T) {
+	assert.Equal(t, true, ExclusiveWorkspaceRolesField.SuggestedValue)
+	assert.Equal(t, false, ExclusiveWorkspaceRolesField.DefaultValue)
+	assert.False(t, (&SlackEnterprise{}).ExclusiveWorkspaceRoles)
+}
+
 func TestSkipDeletedUsersField(t *testing.T) {
 	def, err := field.GetDefaultValue[bool](SkipDeletedUsersField)
 	require.NoError(t, err)

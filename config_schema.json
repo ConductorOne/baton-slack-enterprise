@@ -123,6 +123,14 @@
       "boolField": {}
     },
     {
+      "name": "exclusive-workspace-roles",
+      "displayName": "One workspace role per user",
+      "description": "Model each user's Slack workspace role as a single role (Owner, Admin or Member). Changing a role replaces the previous one, and revoking Owner or Admin returns the user to Member.",
+      "boolField": {
+        "suggestedValue": true
+      }
+    },
+    {
       "name": "skip-deleted-users",
       "displayName": "Skip deleted users",
       "description": "Don't sync deactivated users, or workspace memberships and roles of users Slack reports as removed from a workspace.",

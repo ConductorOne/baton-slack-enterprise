@@ -128,7 +128,7 @@ func TestWorkspaceGrants_SkipDeletedUsers(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			body := `{"ok": true, "members": [` + tc.members + `], "response_metadata": {"next_cursor": "` + tc.nextCursor + `"}}`
 			c := newTestEnterpriseClient(t, body)
-			b := workspaceBuilder(&slack.Client{}, "test-enterprise", c, false, false, tc.skipDeleted)
+			b := workspaceBuilder(&slack.Client{}, "test-enterprise", c, false, false, false, tc.skipDeleted)
 
 			grants, results, err := b.Grants(context.Background(), res, resources.SyncOpAttrs{PageToken: pagination.Token{}})
 			require.NoError(t, err)

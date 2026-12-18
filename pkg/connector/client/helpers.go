@@ -152,7 +152,9 @@ func MapSlackErrorToGRPCCode(slackError string) codes.Code {
 		return codes.InvalidArgument
 	}
 
-	if containsAny(err, "two_factor_setup_required") {
+	// Role changes Slack refuses for the user's current state (admin.users.setOwner/setAdmin/setRegular).
+	if containsAny(err, "two_factor_setup_required", "cannot_modify_primary_owner", "invalid_role_for_user",
+		"user_must_be_in_workspace", SlackErrOrgAdminToRegular) {
 		return codes.FailedPrecondition
 	}
 
