@@ -11,7 +11,7 @@ import (
 	resources "github.com/conductorone/baton-sdk/pkg/types/resource"
 
 	"github.com/conductorone/baton-slack-enterprise/pkg"
-	enterprise "github.com/conductorone/baton-slack-enterprise/pkg/connector/client"
+	enterprise "github.com/conductorone/baton-slack-sdk/pkg/slackapi"
 )
 
 const (

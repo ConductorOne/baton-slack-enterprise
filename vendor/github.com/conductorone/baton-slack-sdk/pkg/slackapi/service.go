@@ -1,4 +1,4 @@
-package enterprise
+package slackapi
 
 import (
 	"context"
@@ -7,7 +7,8 @@ import (
 	"github.com/conductorone/baton-sdk/pkg/types/sessions"
 )
 
-// SlackEnterpriseService defines the interface for workspace operations.
+// SlackEnterpriseService is the seam connector tests replace with
+// MockSlackEnterpriseService: the workspace membership and role calls.
 type SlackEnterpriseService interface {
 	AddUser(ctx context.Context, teamID, userID string) (*v2.RateLimitDescription, error)
 	RemoveUser(ctx context.Context, teamID, userID string) (*v2.RateLimitDescription, error)
@@ -16,10 +17,12 @@ type SlackEnterpriseService interface {
 	GetWorkspaceNames(ctx context.Context, ss sessions.SessionStore, workspaceIDs []string) (map[string]string, []string, error)
 }
 
-// SlackEnterpriseServiceImpl is the default implementation that calls the actual API.
+// SlackEnterpriseServiceImpl forwards every call to a Client.
 type SlackEnterpriseServiceImpl struct {
 	client *Client
 }
+
+var _ SlackEnterpriseService = (*SlackEnterpriseServiceImpl)(nil)
 
 func NewSlackEnterpriseService(client *Client) SlackEnterpriseService {
 	return &SlackEnterpriseServiceImpl{client: client}
@@ -33,10 +36,7 @@ func (s *SlackEnterpriseServiceImpl) RemoveUser(ctx context.Context, teamID, use
 	return s.client.RemoveUser(ctx, teamID, userID)
 }
 
-func (s *SlackEnterpriseServiceImpl) GetWorkspaceUserRole(
-	ctx context.Context,
-	teamID, userID string,
-) (*WorkspaceUserRole, *v2.RateLimitDescription, error) {
+func (s *SlackEnterpriseServiceImpl) GetWorkspaceUserRole(ctx context.Context, teamID, userID string) (*WorkspaceUserRole, *v2.RateLimitDescription, error) {
 	return s.client.GetWorkspaceUserRole(ctx, teamID, userID)
 }
 
@@ -44,10 +44,6 @@ func (s *SlackEnterpriseServiceImpl) SetWorkspaceRole(ctx context.Context, teamI
 	return s.client.SetWorkspaceRole(ctx, teamID, userID, roleID)
 }
 
-func (s *SlackEnterpriseServiceImpl) GetWorkspaceNames(
-	ctx context.Context,
-	ss sessions.SessionStore,
-	workspaceIDs []string,
-) (map[string]string, []string, error) {
+func (s *SlackEnterpriseServiceImpl) GetWorkspaceNames(ctx context.Context, ss sessions.SessionStore, workspaceIDs []string) (map[string]string, []string, error) {
 	return s.client.GetWorkspaceNames(ctx, ss, workspaceIDs)
 }

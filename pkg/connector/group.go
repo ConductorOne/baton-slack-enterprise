@@ -14,7 +14,7 @@ import (
 	"github.com/conductorone/baton-sdk/pkg/uhttp"
 
 	"github.com/conductorone/baton-slack-enterprise/pkg"
-	enterprise "github.com/conductorone/baton-slack-enterprise/pkg/connector/client"
+	enterprise "github.com/conductorone/baton-slack-sdk/pkg/slackapi"
 	"github.com/grpc-ecosystem/go-grpc-middleware/logging/zap/ctxzap"
 	"go.uber.org/zap"
 	"google.golang.org/grpc/codes"

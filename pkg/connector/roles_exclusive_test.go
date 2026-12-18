@@ -11,7 +11,7 @@ import (
 	v2 "github.com/conductorone/baton-sdk/pb/c1/connector/v2"
 	resources "github.com/conductorone/baton-sdk/pkg/types/resource"
 	"github.com/conductorone/baton-sdk/pkg/uhttp"
-	enterprise "github.com/conductorone/baton-slack-enterprise/pkg/connector/client"
+	enterprise "github.com/conductorone/baton-slack-sdk/pkg/slackapi"
 	"github.com/slack-go/slack"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"

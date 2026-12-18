@@ -4,10 +4,11 @@ go 1.27.4
 
 require (
 	github.com/conductorone/baton-sdk v0.51.0
+	github.com/conductorone/baton-slack-sdk v0.0.0
 	github.com/ennyjfrick/ruleguard-logfatal v0.0.2
 	github.com/grpc-ecosystem/go-grpc-middleware v1.4.0
 	github.com/quasilyte/go-ruleguard/dsl v0.3.23
-	github.com/slack-go/slack v0.14.0
+	github.com/slack-go/slack v0.29.0
 	github.com/stretchr/testify v1.12.1
 	go.uber.org/zap v1.28.0
 	google.golang.org/grpc v1.85.0
@@ -132,3 +133,5 @@ require (
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261110000943-09e21b237f2c // indirect
 	gopkg.in/yaml.v2 v2.4.0 // indirect
 )
+
+replace github.com/conductorone/baton-slack-sdk => /home/kanon/work/baton-slack-sdk

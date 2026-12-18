@@ -12,7 +12,7 @@ import (
 	"github.com/grpc-ecosystem/go-grpc-middleware/logging/zap/ctxzap"
 	"go.uber.org/zap"
 
-	enterprise "github.com/conductorone/baton-slack-enterprise/pkg/connector/client"
+	enterprise "github.com/conductorone/baton-slack-sdk/pkg/slackapi"
 	"github.com/slack-go/slack"
 )
 

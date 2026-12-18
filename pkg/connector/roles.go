@@ -16,7 +16,7 @@ import (
 	"github.com/conductorone/baton-sdk/pkg/uhttp"
 
 	"github.com/conductorone/baton-slack-enterprise/pkg"
-	enterprise "github.com/conductorone/baton-slack-enterprise/pkg/connector/client"
+	enterprise "github.com/conductorone/baton-slack-sdk/pkg/slackapi"
 	"github.com/grpc-ecosystem/go-grpc-middleware/logging/zap/ctxzap"
 	"github.com/slack-go/slack"
 	"go.uber.org/zap"
@@ -25,17 +25,16 @@ import (
 )
 
 const (
-	PrimaryOwnerRoleID        = "primary_owner"
-	OwnerRoleID               = "owner"
-	AdminRoleID               = "admin"
-	MultiChannelGuestRoleID   = "multi_channel_guest"
-	SingleChannelGuestRoleID  = "single_channel_guest"
-	InvitedMemberRoleID       = "invited_member"
-	BotRoleID                 = "bot"
-	MemberRoleID              = "member"
+	PrimaryOwnerRoleID        = enterprise.PrimaryOwnerRoleID
+	OwnerRoleID               = enterprise.OwnerRoleID
+	AdminRoleID               = enterprise.AdminRoleID
+	MultiChannelGuestRoleID   = enterprise.MultiChannelGuestRoleID
+	SingleChannelGuestRoleID  = enterprise.SingleChannelGuestRoleID
+	InvitedMemberRoleID       = enterprise.InvitedMemberRoleID
+	BotRoleID                 = enterprise.BotRoleID
+	MemberRoleID              = enterprise.MemberRoleID
 	RoleAssignmentEntitlement = "assigned"
-	// empty role type means regular user.
-	RegularRoleID = ""
+	RegularRoleID             = enterprise.RegularRoleID
 )
 
 var roles = map[string]string{

@@ -10,7 +10,7 @@ import (
 	"github.com/conductorone/baton-sdk/pkg/connectorbuilder"
 	"github.com/conductorone/baton-sdk/pkg/types/resource"
 	"github.com/conductorone/baton-sdk/pkg/uhttp"
-	enterprise "github.com/conductorone/baton-slack-enterprise/pkg/connector/client"
+	enterprise "github.com/conductorone/baton-slack-sdk/pkg/slackapi"
 	"github.com/grpc-ecosystem/go-grpc-middleware/logging/zap/ctxzap"
 	"github.com/slack-go/slack"
 	"google.golang.org/grpc/codes"
@@ -123,7 +123,7 @@ func userResource(
 	// If the credentials we're hitting the API with don't have admin, this can
 	// be false even if the user has mfa enabled.
 	// See https://api.slack.com/types/user for more info
-	if user.Has2FA {
+	if user.Has2FA != nil && *user.Has2FA {
 		userTraitOptions = append(
 			userTraitOptions,
 			resource.WithMFAStatus(&v2.UserTrait_MFAStatus{MfaEnabled: true}),
