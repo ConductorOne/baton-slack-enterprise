@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
+
 	v2 "github.com/conductorone/baton-sdk/pb/c1/connector/v2"
 	"github.com/conductorone/baton-sdk/pkg/annotations"
 	"github.com/conductorone/baton-sdk/pkg/types/entitlement"
@@ -448,16 +450,15 @@ func (o *workspaceRoleType) Revoke(
 		)
 
 	default:
-		err = uhttp.WrapErrors(codes.InvalidArgument,
-			fmt.Sprintf("invalid role type: %s", role))
+		return outputAnnotations, uhttp.WrapErrors(
+			codes.FailedPrecondition,
+			fmt.Sprintf("baton-slack-enterprise: the %s workspace role can't be revoked; only the owner, admin and member roles can", role),
+		)
 	}
 	outputAnnotations.WithRateLimiting(rateLimitData)
 
 	if err != nil {
 		// Check if the error indicates the user is already deleted/removed.
-		// Classify by gRPC code (not the error text) so an unrelated error whose
-		// message merely contains "NotFound" cannot be mistaken for an
-		// already-revoked grant and turned into a fake success.
 		if status.Code(err) == codes.NotFound {
 			outputAnnotations.Append(&v2.GrantAlreadyRevoked{})
 			return outputAnnotations, nil
