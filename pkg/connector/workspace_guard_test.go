@@ -40,7 +40,7 @@ func newGuardWorkspaceBuilder(t *testing.T, skipWorkspaceRole, skipEnterpriseRol
 	c, err := enterprise.NewClient(srv.Client(), "token", "bot-token", "test-enterprise", false, srv.URL)
 	require.NoError(t, err)
 
-	return workspaceBuilder(&slack.Client{}, "test-enterprise", c, skipWorkspaceRole, skipEnterpriseRole)
+	return workspaceBuilder(&slack.Client{}, "test-enterprise", c, skipWorkspaceRole, skipEnterpriseRole, false)
 }
 
 func TestWorkspaceGrants_CrossTypeGuards(t *testing.T) {

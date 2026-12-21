@@ -121,6 +121,14 @@
       "displayName": "Gov Environment",
       "description": "Flag indicating to use Slack-Gov environment.",
       "boolField": {}
+    },
+    {
+      "name": "exclusive-workspace-roles",
+      "displayName": "One workspace role per user",
+      "description": "Model each user's Slack workspace role as a single role (Owner, Admin or Member). Changing a role replaces the previous one, and revoking Owner or Admin returns the user to Member.",
+      "boolField": {
+        "suggestedValue": true
+      }
     }
   ],
   "constraints": [

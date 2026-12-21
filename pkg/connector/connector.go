@@ -26,6 +26,7 @@ type Slack struct {
 	enterpriseClient               *enterprise.Client
 	enterpriseID                   string
 	govEnv                         bool
+	exclusiveWorkspaceRoles        bool
 }
 
 const govSlackApiUrl = "https://api.slack-gov.com/api/"
@@ -183,6 +184,7 @@ func New(ctx context.Context, config *cfg.SlackEnterprise, opts *cli.ConnectorOp
 	// nil opts means no filter, so nothing is skipped.
 	cb.skipWorkspaceRoleResourceType = opts != nil && !opts.WillSyncResourceType(resourceTypeWorkspaceRole.Id)
 	cb.skipEnterpriseRoleResourceType = opts != nil && !opts.WillSyncResourceType(resourceTypeEnterpriseRole.Id)
+	cb.exclusiveWorkspaceRoles = config.ExclusiveWorkspaceRoles
 
 	builderOpts := []connectorbuilder.Opt{}
 	return cb, builderOpts, nil
@@ -191,9 +193,9 @@ func New(ctx context.Context, config *cfg.SlackEnterprise, opts *cli.ConnectorOp
 func (s *Slack) ResourceSyncers(ctx context.Context) []connectorbuilder.ResourceSyncerV2 {
 	return []connectorbuilder.ResourceSyncerV2{
 		userBuilder(s.client, s.enterpriseID, s.enterpriseClient),
-		workspaceBuilder(s.client, s.enterpriseID, s.enterpriseClient, s.skipWorkspaceRoleResourceType, s.skipEnterpriseRoleResourceType),
+		workspaceBuilder(s.client, s.enterpriseID, s.enterpriseClient, s.skipWorkspaceRoleResourceType, s.skipEnterpriseRoleResourceType, s.exclusiveWorkspaceRoles),
 		userGroupBuilder(s.enterpriseID, s.enterpriseClient),
-		workspaceRoleBuilder(s.client, s.enterpriseID, s.enterpriseClient),
+		workspaceRoleBuilder(s.client, s.enterpriseID, s.enterpriseClient, s.exclusiveWorkspaceRoles),
 		enterpriseRoleBuilder(s.enterpriseID, s.enterpriseClient),
 		groupBuilder(s.enterpriseClient, s.enterpriseID, s.govEnv),
 	}

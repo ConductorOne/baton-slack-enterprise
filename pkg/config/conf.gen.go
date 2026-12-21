@@ -7,6 +7,7 @@ type SlackEnterprise struct {
 	Token string `mapstructure:"token"`
 	EnterpriseToken string `mapstructure:"enterprise-token"`
 	GovEnv bool `mapstructure:"gov-env"`
+	ExclusiveWorkspaceRoles bool `mapstructure:"exclusive-workspace-roles"`
 	BaseUrl string `mapstructure:"base-url"`
 }
 
