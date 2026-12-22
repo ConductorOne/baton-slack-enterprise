@@ -39,7 +39,7 @@ var (
 	SkipDeletedUsersField = field.BoolField(
 		"skip-deleted-users",
 		field.WithDisplayName("Skip deleted users"),
-		field.WithDescription("Don't sync access of deactivated users, or of users Slack reports as removed from a workspace. Deactivated users still sync, as disabled."),
+		field.WithDescription("Don't sync access of deactivated users, or workspace access and roles of users Slack reports as removed from a workspace. Deactivated users still sync, as disabled."),
 		field.WithDefaultValue(false),
 	)
 	BaseURLField = field.StringField(
