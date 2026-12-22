@@ -71,7 +71,7 @@ docker run --rm -v $(pwd):/out -e BATON_TOKEN=token public.ecr.aws/conductorone/
 
 ```
 git clone --depth 1 https://github.com/ConductorOne/baton-sdk && (cd baton-sdk && go install ./cmd/baton)
-go install github.com/conductorone/baton-slack-enterprise/cmd/baton-slack-enterprise@main
+git clone --depth 1 https://github.com/ConductorOne/baton-slack-enterprise && (cd baton-slack-enterprise && go install ./cmd/baton-slack-enterprise)
 
 BATON_TOKEN=token
 baton resources
