@@ -201,11 +201,10 @@ func (o *userResourceType) listScimAPI(ctx context.Context, parentResourceID *v2
 	}
 
 	rv := make([]*v2.Resource, 0, len(response.Resources))
-	skippedInactive := 0
+	var deactivated []string
 	for _, user := range response.Resources {
-		if o.skipDeletedUsers && !user.Active {
-			skippedInactive++
-			continue
+		if !user.Active {
+			deactivated = append(deactivated, user.ID)
 		}
 		userResource, err := o.scimUserResource(ctx, user)
 		if err != nil {
@@ -213,8 +212,12 @@ func (o *userResourceType) listScimAPI(ctx context.Context, parentResourceID *v2
 		}
 		rv = append(rv, userResource)
 	}
-	if skippedInactive > 0 {
-		l.Debug("skipped deactivated SCIM users", zap.Int("skipped_deleted_users", skippedInactive))
+	// Deactivated users still sync, as disabled. Recording them lets the grant syncers drop their access.
+	if o.skipDeletedUsers && len(deactivated) > 0 {
+		if err := recordDeactivatedUsers(ctx, attrs.Session, deactivated); err != nil {
+			return nil, &resource.SyncOpResults{Annotations: annos}, err
+		}
+		l.Debug("recorded deactivated SCIM users", zap.Int("deactivated_users", len(deactivated)))
 	}
 
 	var nextPageToken string
