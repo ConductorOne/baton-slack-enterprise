@@ -57,7 +57,10 @@ func TestExclusiveWorkspaceRolesField(t *testing.T) {
 	assert.False(t, (&SlackEnterprise{}).ExclusiveWorkspaceRoles)
 }
 
+// Only new connectors get the suggested value; configs without the field keep syncing these grants.
 func TestSkipDeletedUsersField(t *testing.T) {
+	assert.Equal(t, true, SkipDeletedUsersField.SuggestedValue)
+
 	def, err := field.GetDefaultValue[bool](SkipDeletedUsersField)
 	require.NoError(t, err)
 	require.NotNil(t, def)

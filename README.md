@@ -51,7 +51,7 @@ Use `--skip-deleted-users` to stop syncing the access of deactivated users (SCIM
 their workspace memberships, workspace and enterprise roles, and user group and IdP group memberships.
 Users that `users.list` reports as `deleted` for a workspace (for example, users removed from it) lose
 their membership and roles in that workspace. Deactivated users themselves still sync, with a disabled status.
-It is off by default. Turning it on removes those grants from C1 on the next sync.
+It is off by default, but preselected when setting up a new connector in C1. Turning it on removes those grants from C1 on the next sync.
 
 Workspaces are discovered with the Bot User OAuth Token, so every workspace the
 app is installed on syncs, including ones the user behind the User OAuth Token
