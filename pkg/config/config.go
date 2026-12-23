@@ -39,7 +39,7 @@ var (
 	SkipDeletedUsersField = field.BoolField(
 		"skip-deleted-users",
 		field.WithDisplayName("Skip access of deleted users"),
-		field.WithDescription("Don't sync access for users who are deactivated or removed from a workspace."),
+		field.WithDescription("Don't sync access for deactivated users, or workspace access for users removed from that workspace."),
 		field.WithSuggestedValue(true),
 		field.WithDefaultValue(false),
 	)

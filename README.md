@@ -135,7 +135,7 @@ Flags:
       --log-level-debug-expires-at string                The timestamp indicating when debug-level logging should expire ($BATON_LOG_LEVEL_DEBUG_EXPIRES_AT)
       --otel-collector-endpoint string                   The endpoint of the OpenTelemetry collector to send observability data to (used for both tracing and logging if specific endpoints are not provided) ($BATON_OTEL_COLLECTOR_ENDPOINT)
   -p, --provisioning                                     This must be set in order for provisioning actions to be enabled ($BATON_PROVISIONING)
-      --skip-deleted-users[=true|false]                  Don't sync access for users who are deactivated or removed from a workspace. ($BATON_SKIP_DELETED_USERS)
+      --skip-deleted-users[=true|false]                  Don't sync access for deactivated users, or workspace access for users removed from that workspace. ($BATON_SKIP_DELETED_USERS)
       --skip-entitlements-and-grants[=true|false]        This must be set to skip syncing of entitlements and grants ($BATON_SKIP_ENTITLEMENTS_AND_GRANTS)
       --skip-full-sync                                   This must be set to skip a full sync ($BATON_SKIP_FULL_SYNC)
       --sync-resource-types strings                      The resource type IDs to sync ($BATON_SYNC_RESOURCE_TYPES)
