@@ -68,6 +68,7 @@ func TestWorkspaceGrants_SkipDeletedUsers(t *testing.T) {
 		members       string
 		nextCursor    string
 		skipDeleted   bool
+		deactivated   []string
 		want          []grantKey
 		wantNextToken bool
 	}{
@@ -78,10 +79,22 @@ func TestWorkspaceGrants_SkipDeletedUsers(t *testing.T) {
 			want:        []grantKey{},
 		},
 		{
-			name:        "deleted admin and owner skipped",
+			name:        "deactivated admin and owner skipped",
 			members:     `{"id": "U1", "deleted": true, "is_admin": true, "is_owner": true, "enterprise_user": {"id": "E1", "is_admin": true}}`,
 			skipDeleted: true,
+			deactivated: []string{"U1"},
 			want:        []grantKey{},
+		},
+		{
+			name:        "removed user keeps only organization roles",
+			members:     `{"id": "U1", "deleted": true, "is_admin": true, "enterprise_user": {"id": "E1", "is_admin": true, "is_owner": true, "is_primary_owner": true}}`,
+			skipDeleted: true,
+			deactivated: []string{"U2"},
+			want: []grantKey{
+				entRole(OrganizationPrimaryOwnerID, "U1"),
+				entRole(OrganizationOwnerID, "U1"),
+				entRole(OrganizationAdminID, "U1"),
+			},
 		},
 		{
 			name:        "deleted bot skipped",
@@ -133,7 +146,11 @@ func TestWorkspaceGrants_SkipDeletedUsers(t *testing.T) {
 			c := newTestEnterpriseClient(t, body)
 			b := workspaceBuilder(&slack.Client{}, "test-enterprise", c, false, false, false, tc.skipDeleted)
 
-			grants, results, err := b.Grants(context.Background(), res, resources.SyncOpAttrs{PageToken: pagination.Token{}})
+			ctx := context.Background()
+			ss := newMemSessionStore()
+			require.NoError(t, recordDeactivatedUsers(ctx, ss, tc.deactivated))
+
+			grants, results, err := b.Grants(ctx, res, resources.SyncOpAttrs{PageToken: pagination.Token{}, Session: ss})
 			require.NoError(t, err)
 			require.ElementsMatch(t, tc.want, grantKeys(grants))
 			if tc.wantNextToken {
@@ -143,6 +160,17 @@ func TestWorkspaceGrants_SkipDeletedUsers(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("session read error is returned", func(t *testing.T) {
+		ss := newMemSessionStore()
+		ss.getManyErr = errors.New("session unavailable")
+		c := newTestEnterpriseClient(t, `{"ok": true, "members": [{"id": "U1", "deleted": true}]}`)
+		b := workspaceBuilder(&slack.Client{}, "test-enterprise", c, false, false, false, true)
+
+		grants, _, err := b.Grants(context.Background(), res, resources.SyncOpAttrs{PageToken: pagination.Token{}, Session: ss})
+		require.Error(t, err)
+		require.Empty(t, grants)
+	})
 }
 
 const scimUsersResponse = `{

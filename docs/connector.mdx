@@ -212,7 +212,7 @@ If you're using a GovSlack instance, click the checkmark to **Enable GovSlack**.
 Leave **One workspace role per user** turned on to show each user's single workspace role (Owner, Admin, or Member) and let role changes replace the previous role. See [Workspace role provisioning](#workspace-role-provisioning) for details.
 </Step>
 <Step>
-Leave **Skip access of deleted users** turned on if you don't want C1 to show access for Slack users who were deactivated or removed from a workspace. Deactivated users still show in C1 with a disabled status, but without their workspace access, workspace and enterprise roles, or user group and IdP group memberships. Users removed from a workspace lose their membership and roles in that workspace, but C1 still shows any user group memberships they have in Slack. Users removed from all workspaces also lose the **Organization primary owner**, **Organization owner**, and **Organization admin** roles in C1.
+Leave **Skip access of deleted users** turned on if you don't want C1 to show access for Slack users who were deactivated or removed from a workspace. Deactivated users still show in C1 with a disabled status, but without their workspace access, workspace and enterprise roles, or user group and IdP group memberships. Users removed from a workspace lose their membership and roles in that workspace, but C1 still shows any user group memberships and organization roles (such as **Organization owner** or **Organization admin**) they have in Slack.
 
 <Note>
 This setting is turned on by default for new connectors. Connectors created before it was available keep it turned off until you turn it on. If C1 already shows this access, it will stop showing in C1 after the next sync once this setting is on.

@@ -217,6 +217,20 @@ func (o *workspaceResourceType) Grants(
 		return nil, nil, err
 	}
 
+	var deactivated map[string]bool
+	if o.skipDeletedUsers {
+		var deletedIDs []string
+		for _, user := range users {
+			if user.Deleted {
+				deletedIDs = append(deletedIDs, user.ID)
+			}
+		}
+		deactivated, err = deactivatedUsers(ctx, attrs.Session, deletedIDs)
+		if err != nil {
+			return nil, &resources.SyncOpResults{Annotations: outputAnnotations}, err
+		}
+	}
+
 	var rv []*v2.Grant
 	skippedDeleted := 0
 	for _, user := range users {
@@ -224,9 +238,13 @@ func (o *workspaceResourceType) Grants(
 			continue
 		}
 		// users.list reports users removed from this team, or deactivated, as deleted.
-		if o.skipDeletedUsers && user.Deleted {
+		// Removed users can still hold org-wide roles, so only deactivated ones are skipped entirely.
+		skipWorkspaceGrants := o.skipDeletedUsers && user.Deleted
+		if skipWorkspaceGrants {
 			skippedDeleted++
-			continue
+			if deactivated[user.ID] {
+				continue
+			}
 		}
 		userID, err := resources.NewResourceID(resourceTypeUser, user.ID)
 		if err != nil {
@@ -234,7 +252,7 @@ func (o *workspaceResourceType) Grants(
 		}
 
 		// Cross-type workspace_role grants, emitted here as an optimization.
-		if !o.skipWorkspaceRoleResourceType {
+		if !o.skipWorkspaceRoleResourceType && !skipWorkspaceGrants {
 			for _, roleID := range workspaceRoleIDs(user, o.exclusiveWorkspaceRoles) {
 				g, err := newWorkspaceRoleGrant(ctx, roleID, resource.Id, userID)
 				if err != nil {
@@ -272,12 +290,14 @@ func (o *workspaceResourceType) Grants(
 
 		// confused about Workspace vs Workspace Role? check this link:
 		// https://github.com/ConductorOne/baton-slack/pull/4
-		rv = append(rv, grant.NewGrant(resource, memberEntitlement, userID))
+		if !skipWorkspaceGrants {
+			rv = append(rv, grant.NewGrant(resource, memberEntitlement, userID))
+		}
 	}
 
 	if skippedDeleted > 0 {
 		ctxzap.Extract(ctx).Debug(
-			"skipped grants of deleted users",
+			"skipped workspace grants of deleted users",
 			zap.String("team_id", resource.Id.Resource),
 			zap.Int("skipped_deleted_users", skippedDeleted),
 		)

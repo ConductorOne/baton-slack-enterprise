@@ -51,7 +51,7 @@ Use `--skip-deleted-users` to stop syncing the access of deactivated users (SCIM
 their workspace memberships, workspace and enterprise roles, and user group and IdP group memberships.
 Users that `users.list` reports as `deleted` for a workspace (for example, users removed from it) lose
 their membership and roles in that workspace, but keep any user group memberships Slack still returns.
-Organization owner and admin roles are synced from workspaces, so users reported as `deleted` in all of them lose those too.
+They also keep their organization owner and admin roles, unless their account is deactivated.
 Deactivated users themselves still sync, with a disabled status.
 It is off by default, but preselected when setting up a new connector in C1. Turning it on removes those grants from C1 on the next sync.
 
