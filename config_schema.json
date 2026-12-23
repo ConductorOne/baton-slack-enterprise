@@ -132,8 +132,8 @@
     },
     {
       "name": "skip-deleted-users",
-      "displayName": "Skip deleted users",
-      "description": "Don't sync access of deactivated users, or workspace access and roles of users Slack reports as removed from a workspace. Deactivated users still sync, as disabled.",
+      "displayName": "Skip access of deleted users",
+      "description": "Don't sync access for users who are deactivated or removed from a workspace.",
       "boolField": {
         "suggestedValue": true
       }
