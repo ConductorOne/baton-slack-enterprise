@@ -448,12 +448,18 @@ func (o *workspaceRoleType) Revoke(
 			teamID,
 			principal.Id.Resource,
 		)
+
+	default:
+		return outputAnnotations, uhttp.WrapErrors(
+			codes.FailedPrecondition,
+			fmt.Sprintf("baton-slack-enterprise: the %s workspace role can't be revoked; only the owner, admin and member roles can", role),
+		)
 	}
 	outputAnnotations.WithRateLimiting(rateLimitData)
 
 	if err != nil {
 		// Check if the error indicates the user is already deleted/removed.
-		if strings.Contains(err.Error(), codes.NotFound.String()) {
+		if status.Code(err) == codes.NotFound {
 			outputAnnotations.Append(&v2.GrantAlreadyRevoked{})
 			return outputAnnotations, nil
 		}
