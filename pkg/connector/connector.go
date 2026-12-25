@@ -23,6 +23,7 @@ type Slack struct {
 	// See workspaceResourceType for why these are stored inverted.
 	skipWorkspaceRoleResourceType  bool
 	skipEnterpriseRoleResourceType bool
+	skipDeletedUsers               bool
 	enterpriseClient               *enterprise.Client
 	enterpriseID                   string
 	govEnv                         bool
@@ -185,6 +186,7 @@ func New(ctx context.Context, config *cfg.SlackEnterprise, opts *cli.ConnectorOp
 	cb.skipWorkspaceRoleResourceType = opts != nil && !opts.WillSyncResourceType(resourceTypeWorkspaceRole.Id)
 	cb.skipEnterpriseRoleResourceType = opts != nil && !opts.WillSyncResourceType(resourceTypeEnterpriseRole.Id)
 	cb.exclusiveWorkspaceRoles = config.ExclusiveWorkspaceRoles
+	cb.skipDeletedUsers = config.SkipDeletedUsers
 
 	builderOpts := []connectorbuilder.Opt{}
 	return cb, builderOpts, nil
@@ -192,11 +194,11 @@ func New(ctx context.Context, config *cfg.SlackEnterprise, opts *cli.ConnectorOp
 
 func (s *Slack) ResourceSyncers(ctx context.Context) []connectorbuilder.ResourceSyncerV2 {
 	return []connectorbuilder.ResourceSyncerV2{
-		userBuilder(s.client, s.enterpriseID, s.enterpriseClient),
-		workspaceBuilder(s.client, s.enterpriseID, s.enterpriseClient, s.skipWorkspaceRoleResourceType, s.skipEnterpriseRoleResourceType, s.exclusiveWorkspaceRoles),
-		userGroupBuilder(s.enterpriseID, s.enterpriseClient),
+		userBuilder(s.client, s.enterpriseID, s.enterpriseClient, s.skipDeletedUsers),
+		workspaceBuilder(s.client, s.enterpriseID, s.enterpriseClient, s.skipWorkspaceRoleResourceType, s.skipEnterpriseRoleResourceType, s.exclusiveWorkspaceRoles, s.skipDeletedUsers),
+		userGroupBuilder(s.enterpriseID, s.enterpriseClient, s.skipDeletedUsers),
 		workspaceRoleBuilder(s.client, s.enterpriseID, s.enterpriseClient, s.exclusiveWorkspaceRoles),
-		enterpriseRoleBuilder(s.enterpriseID, s.enterpriseClient),
-		groupBuilder(s.enterpriseClient, s.enterpriseID, s.govEnv),
+		enterpriseRoleBuilder(s.enterpriseID, s.enterpriseClient, s.skipDeletedUsers),
+		groupBuilder(s.enterpriseClient, s.enterpriseID, s.govEnv, s.skipDeletedUsers),
 	}
 }

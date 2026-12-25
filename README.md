@@ -47,6 +47,14 @@ To work with Enterprise Grid APIs use User OAuth Token passed as
 To work with GovSlack instances use `--gov-env` flag along with the `--enterprise-token`.
 Use `--exclusive-workspace-roles` to model each user's workspace role as a single role (Owner, Admin or Member): granting a role replaces the previous one, and revoking Owner or Admin makes the user a regular member.
 
+Use `--skip-deleted-users` to stop syncing the access of deactivated users (SCIM `active: false`):
+their workspace memberships, workspace and enterprise roles, and user group and IdP group memberships.
+Users that `users.list` reports as `deleted` for a workspace (for example, users removed from it) lose
+their membership and roles in that workspace, but keep any user group memberships Slack still returns.
+They also keep their organization owner and admin roles, unless their account is deactivated.
+Deactivated users themselves still sync, with a disabled status.
+It is off by default, but preselected when setting up a new connector in C1. Turning it on removes those grants from C1 on the next sync.
+
 Workspaces are discovered with the Bot User OAuth Token, so every workspace the
 app is installed on syncs, including ones the user behind the User OAuth Token
 isn't a member of.
@@ -127,7 +135,8 @@ Flags:
       --log-level-debug-expires-at string                The timestamp indicating when debug-level logging should expire ($BATON_LOG_LEVEL_DEBUG_EXPIRES_AT)
       --otel-collector-endpoint string                   The endpoint of the OpenTelemetry collector to send observability data to (used for both tracing and logging if specific endpoints are not provided) ($BATON_OTEL_COLLECTOR_ENDPOINT)
   -p, --provisioning                                     This must be set in order for provisioning actions to be enabled ($BATON_PROVISIONING)
-      --skip-entitlements-and-grants                     This must be set to skip syncing of entitlements and grants ($BATON_SKIP_ENTITLEMENTS_AND_GRANTS)
+      --skip-deleted-users[=true|false]                  Don't sync access for deactivated users, or workspace access for users removed from that workspace. ($BATON_SKIP_DELETED_USERS)
+      --skip-entitlements-and-grants[=true|false]        This must be set to skip syncing of entitlements and grants ($BATON_SKIP_ENTITLEMENTS_AND_GRANTS)
       --skip-full-sync                                   This must be set to skip a full sync ($BATON_SKIP_FULL_SYNC)
       --sync-resource-types strings                      The resource type IDs to sync ($BATON_SYNC_RESOURCE_TYPES)
       --sync-resources strings                           The resource IDs to sync ($BATON_SYNC_RESOURCES)

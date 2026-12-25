@@ -36,6 +36,13 @@ var (
 		field.WithSuggestedValue(true),
 		field.WithDefaultValue(false),
 	)
+	SkipDeletedUsersField = field.BoolField(
+		"skip-deleted-users",
+		field.WithDisplayName("Skip access of deleted users"),
+		field.WithDescription("Don't sync access for deactivated users, or workspace access for users removed from that workspace."),
+		field.WithSuggestedValue(true),
+		field.WithDefaultValue(false),
+	)
 	BaseURLField = field.StringField(
 		"base-url",
 		field.WithDescription("Override the Slack API URL (for testing)"),
@@ -51,6 +58,7 @@ var (
 		EnterpriseTokenField,
 		GovEnvironmentField,
 		ExclusiveWorkspaceRolesField,
+		SkipDeletedUsersField,
 		BaseURLField,
 	}
 

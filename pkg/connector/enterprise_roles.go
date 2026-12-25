@@ -68,17 +68,19 @@ type enterpriseRoleType struct {
 	resourceType     *v2.ResourceType
 	enterpriseClient *enterprise.Client
 	enterpriseID     string
+	skipDeletedUsers bool
 }
 
 func (o *enterpriseRoleType) ResourceType(_ context.Context) *v2.ResourceType {
 	return o.resourceType
 }
 
-func enterpriseRoleBuilder(enterpriseID string, enterpriseClient *enterprise.Client) *enterpriseRoleType {
+func enterpriseRoleBuilder(enterpriseID string, enterpriseClient *enterprise.Client, skipDeletedUsers bool) *enterpriseRoleType {
 	return &enterpriseRoleType{
 		resourceType:     resourceTypeEnterpriseRole,
 		enterpriseClient: enterpriseClient,
 		enterpriseID:     enterpriseID,
+		skipDeletedUsers: skipDeletedUsers,
 	}
 }
 
@@ -242,7 +244,22 @@ func (o *enterpriseRoleType) Grants(
 		return nil, nil, err
 	}
 
+	var deactivated map[string]bool
+	if o.skipDeletedUsers {
+		assigneeIDs := make([]string, 0, len(roleAssignments))
+		for _, assignment := range roleAssignments {
+			assigneeIDs = append(assigneeIDs, assignment.UserID)
+		}
+		deactivated, err = deactivatedUsers(ctx, attrs.Session, assigneeIDs)
+		if err != nil {
+			return nil, &resources.SyncOpResults{Annotations: outputAnnotations}, err
+		}
+	}
+
 	for _, assignment := range roleAssignments {
+		if deactivated[assignment.UserID] {
+			continue
+		}
 		userID, err := resources.NewResourceID(resourceTypeUser, assignment.UserID)
 		if err != nil {
 			return nil, nil, fmt.Errorf("failed to create resourceID for user: %w", err)

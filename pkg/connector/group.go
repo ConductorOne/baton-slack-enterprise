@@ -28,18 +28,20 @@ type groupResourceType struct {
 	enterpriseID     string
 	enterpriseClient *enterprise.Client
 	govEnv           bool
+	skipDeletedUsers bool
 }
 
 func (g *groupResourceType) ResourceType(_ context.Context) *v2.ResourceType {
 	return g.resourceType
 }
 
-func groupBuilder(enterpriseClient *enterprise.Client, enterpriseID string, govEnv bool) *groupResourceType {
+func groupBuilder(enterpriseClient *enterprise.Client, enterpriseID string, govEnv bool, skipDeletedUsers bool) *groupResourceType {
 	return &groupResourceType{
 		resourceType:     resourceTypeGroup,
 		enterpriseID:     enterpriseID,
 		enterpriseClient: enterpriseClient,
 		govEnv:           govEnv,
+		skipDeletedUsers: skipDeletedUsers,
 	}
 }
 
@@ -166,7 +168,7 @@ func (g *groupResourceType) Entitlements(
 func (g *groupResourceType) Grants(
 	ctx context.Context,
 	resource *v2.Resource,
-	_ resources.SyncOpAttrs,
+	attrs resources.SyncOpAttrs,
 ) (
 	[]*v2.Grant,
 	*resources.SyncOpResults,
@@ -181,7 +183,22 @@ func (g *groupResourceType) Grants(
 		return nil, &resources.SyncOpResults{Annotations: outputAnnotations}, err
 	}
 
+	var deactivated map[string]bool
+	if g.skipDeletedUsers {
+		memberIDs := make([]string, 0, len(group.Members))
+		for _, member := range group.Members {
+			memberIDs = append(memberIDs, member.Value)
+		}
+		deactivated, err = deactivatedUsers(ctx, attrs.Session, memberIDs)
+		if err != nil {
+			return nil, &resources.SyncOpResults{Annotations: outputAnnotations}, err
+		}
+	}
+
 	for _, member := range group.Members {
+		if deactivated[member.Value] {
+			continue
+		}
 		userID, err := resources.NewResourceID(resourceTypeUser, member.Value)
 		if err != nil {
 			return nil, nil, err
