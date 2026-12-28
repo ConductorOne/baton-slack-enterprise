@@ -130,6 +130,24 @@ func TestWorkspaceRoleRevokeLegacy(t *testing.T) {
 	})
 }
 
+// A role Slack can't revoke must fail, never report success without a call.
+func TestWorkspaceRoleRevokeUnsupportedRoles(t *testing.T) {
+	for _, exclusive := range []bool{false, true} {
+		for _, role := range []string{PrimaryOwnerRoleID, MultiChannelGuestRoleID, SingleChannelGuestRoleID, InvitedMemberRoleID, BotRoleID} {
+			t.Run(fmt.Sprintf("%s exclusive=%t", role, exclusive), func(t *testing.T) {
+				builder, calls := newTestWorkspaceRoleBuilder(t, nil, nil, nil)
+				builder.exclusiveWorkspaceRoles = exclusive
+
+				annos, err := builder.Revoke(context.Background(), workspaceRoleGrant(role))
+
+				require.Equal(t, codes.FailedPrecondition, status.Code(err))
+				assert.False(t, annos.Contains(&v2.GrantAlreadyRevoked{}))
+				assert.Equal(t, roleServiceCalls{}, *calls)
+			})
+		}
+	}
+}
+
 // With exclusive roles off, Grant sets the requested role directly, without a role lookup.
 func TestWorkspaceRoleGrantLegacy(t *testing.T) {
 	ctx := context.Background()
