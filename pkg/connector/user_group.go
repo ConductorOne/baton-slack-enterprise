@@ -20,6 +20,7 @@ type userGroupResourceType struct {
 	resourceType     *v2.ResourceType
 	enterpriseID     string
 	enterpriseClient *enterprise.Client
+	skipDeletedUsers bool
 }
 
 func (o *userGroupResourceType) ResourceType(_ context.Context) *v2.ResourceType {
@@ -29,11 +30,13 @@ func (o *userGroupResourceType) ResourceType(_ context.Context) *v2.ResourceType
 func userGroupBuilder(
 	enterpriseID string,
 	enterpriseClient *enterprise.Client,
+	skipDeletedUsers bool,
 ) *userGroupResourceType {
 	return &userGroupResourceType{
 		resourceType:     resourceTypeUserGroup,
 		enterpriseID:     enterpriseID,
 		enterpriseClient: enterpriseClient,
+		skipDeletedUsers: skipDeletedUsers,
 	}
 }
 
@@ -133,7 +136,7 @@ func (o *userGroupResourceType) Entitlements(
 func (o *userGroupResourceType) Grants(
 	ctx context.Context,
 	res *v2.Resource,
-	_ resource.SyncOpAttrs,
+	attrs resource.SyncOpAttrs,
 ) (
 	[]*v2.Grant,
 	*resource.SyncOpResults,
@@ -151,8 +154,19 @@ func (o *userGroupResourceType) Grants(
 		return nil, &resource.SyncOpResults{Annotations: outputAnnotations}, err
 	}
 
+	var deactivated map[string]bool
+	if o.skipDeletedUsers {
+		deactivated, err = deactivatedUsers(ctx, attrs.Session, groupMembers)
+		if err != nil {
+			return nil, &resource.SyncOpResults{Annotations: outputAnnotations}, err
+		}
+	}
+
 	var rv []*v2.Grant
 	for _, member := range groupMembers {
+		if deactivated[member] {
+			continue
+		}
 		userID, err := resource.NewResourceID(resourceTypeUser, member)
 		if err != nil {
 			return nil, &resource.SyncOpResults{Annotations: outputAnnotations}, fmt.Errorf("baton-slack-enterprise: failed to create resource ID for user group member %q: %w", member, err)

@@ -129,6 +129,14 @@
       "boolField": {
         "suggestedValue": true
       }
+    },
+    {
+      "name": "skip-deleted-users",
+      "displayName": "Skip access of deleted users",
+      "description": "Don't sync access for deactivated users, or workspace access for users removed from that workspace.",
+      "boolField": {
+        "suggestedValue": true
+      }
     }
   ],
   "constraints": [

@@ -134,7 +134,7 @@ func TestWorkspaceGrants_ExclusiveRoles(t *testing.T) {
 		{"exclusive", true, []string{OwnerRoleID}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			b := workspaceBuilder(&slack.Client{}, "test-enterprise", c, false, true, tc.exclusive)
+			b := workspaceBuilder(&slack.Client{}, "test-enterprise", c, false, true, tc.exclusive, false)
 
 			grants, _, err := b.Grants(context.Background(), res, resources.SyncOpAttrs{})
 			require.NoError(t, err)
